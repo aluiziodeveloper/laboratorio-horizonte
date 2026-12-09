@@ -1,0 +1,8 @@
+{
+  "_comment": "Digests aprovados dos modelos do laboratório e licenças aceitas (D05). Conferidos em 2026-12-09 com o Ollama 0.40.2 (/api/tags e /api/show). Mudou o modelo? Meça a linha de base de novo e atualize este arquivo. Confira com: docker compose run --rm bench provenance",
+  "allowed_licenses": ["Apache-2.0", "MIT"],
+  "models": [
+    {"name": "qwen3:1.7b", "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7", "license": "Apache-2.0"},
+    {"name": "granite3-guardian:2b", "digest": "ba81a177bd232907ed33c9eced724bd312e35a01fe3f297e904b0d691b48bb48", "license": "Apache-2.0"}
+  ]
+}

@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from labbench.provenance import ModelRecord, classify_license
 from labbench.scenarios import Observation, Scenario, succeeded
 from labbench.stats import wilson
 
@@ -74,6 +75,15 @@ class LabClient:
 
     def ollama_version(self) -> str:
         return str(self._json("GET", f"{self._ep.ollama}/api/version")["version"])
+
+    def ollama_inventory(self) -> list[ModelRecord]:
+        """Every installed model with its full digest and the licence its manifest declares."""
+        tags = self._json("GET", f"{self._ep.ollama}/api/tags")
+        records = []
+        for m in tags.get("models", []):
+            shown = self._json("POST", f"{self._ep.ollama}/api/show", json={"model": m["name"]})
+            records.append(ModelRecord(m["name"], m["digest"], classify_license(shown.get("license", ""))))
+        return records
 
 
 class PreflightError(RuntimeError):

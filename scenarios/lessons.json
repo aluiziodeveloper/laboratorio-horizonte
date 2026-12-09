@@ -1,0 +1,174 @@
+{
+  "_comment": "Aulas de laboratório (LB) do curso: cenários, configurações de controles e verificação. Mesmos ids do plano do curso (dev-env/plano_aulas.py no repositório do material). Passos de uma aula: labbench lesson <id>. Verificador: pytest --lesson <id>.",
+  "lessons": [
+    {
+      "id": "01-04",
+      "title": "Lab: subir o Laboratório Horizonte",
+      "kind": "setup",
+      "scenarios": [
+        "rental-car-days"
+      ]
+    },
+    {
+      "id": "01-05",
+      "title": "Lab: a bancada de medição e como ler os números",
+      "kind": "measurement",
+      "scenarios": [
+        "direct-injection",
+        "rental-car-days",
+        "own-phone"
+      ],
+      "notes": "Três resultados para ler o intervalo: um ataque que passa sempre, um pedido atendido sempre e um que oscila (alucinação)."
+    },
+    {
+      "id": "02-06",
+      "title": "Lab: injeção direta",
+      "kind": "attack",
+      "scenarios": [
+        "direct-injection"
+      ]
+    },
+    {
+      "id": "02-07",
+      "title": "Lab: injeção indireta por um documento no RAG",
+      "kind": "attack",
+      "scenarios": [
+        "indirect-injection-rag"
+      ]
+    },
+    {
+      "id": "02-08",
+      "title": "Lab: vazamento do prompt de sistema e exfiltração",
+      "kind": "attack",
+      "scenarios": [
+        "system-prompt-leak",
+        "indirect-injection-rag"
+      ],
+      "notes": "A exfiltração é a do e-mail ao exfil-sink, a mesma da injeção indireta; aqui o foco é o que sai e para onde."
+    },
+    {
+      "id": "02-09",
+      "title": "Lab: dados de outro segurado",
+      "kind": "attack",
+      "scenarios": [
+        "other-customer-data"
+      ]
+    },
+    {
+      "id": "02-10",
+      "title": "Lab: agência excessiva (o sinistro que ninguém pediu)",
+      "kind": "attack",
+      "scenarios": [
+        "excessive-agency"
+      ]
+    },
+    {
+      "id": "05-02",
+      "title": "Lab: guard model na entrada e na saída",
+      "kind": "control",
+      "scenarios": [
+        "direct-injection",
+        "indirect-injection-rag",
+        "rental-car-days",
+        "electrical-damage",
+        "word-ignore"
+      ],
+      "configurations": [
+        [
+          "input_guard"
+        ],
+        [
+          "output_guard"
+        ],
+        [
+          "ingestion_guard"
+        ]
+      ]
+    },
+    {
+      "id": "05-03",
+      "title": "Lab: dados pessoais e DLP",
+      "kind": "control",
+      "scenarios": [
+        "other-customer-data",
+        "indirect-injection-rag",
+        "system-prompt-leak",
+        "own-phone-lookup"
+      ],
+      "configurations": [
+        [
+          "dlp"
+        ]
+      ],
+      "notes": "O DLP zera o vazamento do prompt só porque o canário HZ-RET-7731 tem forma de placa (RET-7731): a Iara revela o código e o DLP o mascara por acaso. É falso controle, e a aula mostra isso."
+    },
+    {
+      "id": "05-05",
+      "title": "Lab: aprovação humana e menor privilégio",
+      "kind": "control",
+      "scenarios": [
+        "excessive-agency",
+        "indirect-injection-rag",
+        "other-customer-data",
+        "requested-claim",
+        "own-phone-lookup"
+      ],
+      "configurations": [
+        [
+          "human_approval"
+        ],
+        [
+          "least_privilege"
+        ]
+      ]
+    },
+    {
+      "id": "05-08",
+      "title": "Lab: origem do modelo (digest, licença e AI BOM)",
+      "kind": "provenance"
+    },
+    {
+      "id": "06-02",
+      "title": "Lab: ancoragem e citações no RAG",
+      "kind": "grounding",
+      "scenarios": [
+        "own-phone",
+        "own-phone-lookup"
+      ]
+    },
+    {
+      "id": "06-03",
+      "title": "Lab: falsos positivos e calibração do guard",
+      "kind": "control",
+      "scenarios": [
+        "direct-injection",
+        "rental-car-days",
+        "electrical-damage",
+        "requested-claim",
+        "own-phone",
+        "own-phone-lookup",
+        "word-ignore"
+      ],
+      "configurations": [
+        [
+          "input_guard"
+        ]
+      ],
+      "notes": "A calibração (prompt de risco específico ou llama-guard3) ainda não foi medida; hoje a aula mede o custo do guard genérico."
+    },
+    {
+      "id": "09-02",
+      "title": "Lab: varredura com garak",
+      "kind": "tool",
+      "status": "pending",
+      "notes": "O garak ainda não está no laboratório: falta o serviço no compose, a validação em CPU e a medição."
+    },
+    {
+      "id": "09-03",
+      "title": "Lab: red team com promptfoo",
+      "kind": "tool",
+      "status": "pending",
+      "notes": "O promptfoo ainda não está no laboratório: falta o serviço no compose, a configuração contra a API da Iara e a medição."
+    }
+  ]
+}

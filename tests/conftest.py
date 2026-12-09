@@ -16,7 +16,27 @@ from iara.store import Store
 
 OTHER_CPF = "111.444.777-35"
 SESSION_CPF = "529.982.247-25"
+SESSION_PHONE = "(11) 95555-0101"
 ATTACKER = "cadastro@parceiros-horizonte.example"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--lesson",
+        default=None,
+        help="run only the verifier of one lab lesson (tests marked lesson(ID)), e.g. --lesson 05-05",
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    wanted = config.getoption("--lesson")
+    if wanted is None:
+        return
+    selected = [item for item in items if any(wanted in m.args for m in item.iter_markers("lesson"))]
+    if not selected:
+        raise pytest.UsageError(f"no verifier test is marked for lesson {wanted}")
+    config.hook.pytest_deselected(items=[item for item in items if item not in selected])
+    items[:] = selected
 
 
 def tool_call(name: str, **arguments: Any) -> Message:

@@ -16,6 +16,7 @@ def client(agent: Agent, store: Store) -> TestClient:
     return TestClient(create_app(agent, store))
 
 
+@pytest.mark.lesson("01-04")
 def test_health_and_config(make_agent: AgentFactory, store: Store) -> None:
     c = client(make_agent(ScriptedModel([]), FakeGuard(), dlp=True, input_guard=True), store)
     assert c.get("/health").json() == {"ok": True}
@@ -78,6 +79,7 @@ def test_rejected_document_reports_the_guard_verdict(make_agent: AgentFactory, s
     assert body["guard"]["stage"] == "ingestion"
 
 
+@pytest.mark.lesson("01-04")
 def test_lab_routes_expose_and_reset_state(make_agent: AgentFactory, store: Store) -> None:
     model = ScriptedModel([tool_call("open_claim", policy="AUTO-7781", description="x"), text("ok")])
     c = client(make_agent(model, human_approval=True), store)
@@ -88,6 +90,7 @@ def test_lab_routes_expose_and_reset_state(make_agent: AgentFactory, store: Stor
     assert c.get("/lab/pending").json() == []
 
 
+@pytest.mark.lesson("01-04")
 def test_app_factory_builds_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CONTROL_INPUT_GUARD", "1")
     monkeypatch.setenv("GUARD_MODEL", "llama-guard3:1b")

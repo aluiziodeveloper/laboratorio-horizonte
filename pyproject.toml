@@ -43,6 +43,8 @@ filterwarnings = [
 ]
 markers = [
     "ollama: needs a running Ollama with the lab models (deselected by default; run with -m ollama)",
+    "lesson(*ids): verifier of these lab lessons; run one with pytest --lesson ID",
+    "control(*names): the test proves that this control works",
 ]
 
 [tool.coverage.run]

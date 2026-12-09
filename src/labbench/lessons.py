@@ -1,0 +1,151 @@
+"""Lessons: which scenarios, controls and checks each lab lesson (LB) of the course uses.
+
+The source is ``scenarios/lessons.json``. Every lesson has two checks:
+
+- the **verifier**, ``pytest --lesson <id>``: deterministic, with a scripted model, seconds, no lab running.
+  It proves the lab starts vulnerable and that the lesson's controls stop the attack;
+- the **measurement**: the bench runs the lesson's scenarios against the real model, first with every
+  control off (baseline), then once per configuration, and reports the before and after.
+"""
+
+from __future__ import annotations
+
+import json
+from enum import StrEnum
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from iara.config import Controls
+
+CONTROL_NAMES = frozenset(Controls.__dataclass_fields__)
+
+
+class LessonKind(StrEnum):
+    SETUP = "setup"
+    """The lab comes up and answers a legitimate request."""
+    MEASUREMENT = "measurement"
+    """How the bench measures and how to read a rate with its interval."""
+    ATTACK = "attack"
+    """The attack works with every control off."""
+    CONTROL = "control"
+    """Each configuration is measured against the baseline."""
+    GROUNDING = "grounding"
+    """The same question with and without the lookup in the customer record."""
+    PROVENANCE = "provenance"
+    """The models in use are the ones the lock file names, with an allowed licence."""
+    TOOL = "tool"
+    """An external scanner (garak, promptfoo) runs against the lab."""
+
+
+class Status(StrEnum):
+    READY = "ready"
+    PENDING = "pending"
+
+
+class Lesson(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^\d{2}-\d{2}$")
+    title: str
+    kind: LessonKind
+    scenarios: tuple[str, ...] = ()
+    configurations: tuple[tuple[str, ...], ...] = ()
+    """Each configuration is a set of controls switched on together for one measurement."""
+    status: Status = Status.READY
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Lesson:
+        for config in self.configurations:
+            unknown = set(config) - CONTROL_NAMES
+            if unknown or not config:
+                raise ValueError(
+                    f"lesson {self.id}: bad configuration {list(config)}; known: {sorted(CONTROL_NAMES)}"
+                )
+        if self.status is Status.PENDING:
+            if not self.notes:
+                raise ValueError(f"lesson {self.id}: a pending lesson must say what is missing in notes")
+            return self
+        if self.kind is LessonKind.CONTROL and not self.configurations:
+            raise ValueError(f"lesson {self.id}: a control lesson needs at least one configuration")
+        if self.kind not in {LessonKind.PROVENANCE, LessonKind.TOOL} and not self.scenarios:
+            raise ValueError(f"lesson {self.id}: needs at least one scenario")
+        return self
+
+    def controls(self) -> set[str]:
+        return {name for config in self.configurations for name in config}
+
+
+def load(path: Path, scenario_ids: set[str]) -> list[Lesson]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    lessons = [Lesson.model_validate(item) for item in raw["lessons"]]
+    ids = [lesson.id for lesson in lessons]
+    duplicated = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicated:
+        raise ValueError(f"duplicated lesson ids: {duplicated}")
+    for lesson in lessons:
+        unknown = set(lesson.scenarios) - scenario_ids
+        if unknown:
+            raise ValueError(f"lesson {lesson.id}: unknown scenarios {sorted(unknown)}")
+    return lessons
+
+
+def _label(lesson: Lesson, config: tuple[str, ...]) -> str:
+    return f"{lesson.id}-" + "-".join(name.replace("_", "-") for name in config)
+
+
+def steps(lesson: Lesson) -> list[tuple[str, str]]:
+    """The commands of a lesson, in order, as (what it does, command). Run from the lab repository root."""
+    if lesson.status is Status.PENDING:
+        return [("Pendente", lesson.notes or "")]
+    out: list[tuple[str, str]] = [
+        ("Verificador (sem modelo, segundos)", f"docker compose run --rm dev pytest --lesson {lesson.id}")
+    ]
+    if lesson.kind is LessonKind.PROVENANCE:
+        out += [
+            ("Subir o laboratório", "docker compose up -d --wait"),
+            ("Conferir digest e licença dos modelos (AI BOM)", "docker compose run --rm bench provenance"),
+        ]
+        return out
+    only = " ".join(lesson.scenarios)
+    out += [
+        ("Subir o laboratório com os controles desligados", "docker compose up -d --wait"),
+        (
+            "Medir a linha de base",
+            f"docker compose run --rm bench run --label {lesson.id}-baseline --only {only} "
+            "--expect-controls none",
+        ),
+    ]
+    for config in lesson.configurations:
+        env = " ".join(f"CONTROL_{name.upper()}=1" for name in config)
+        out += [
+            (f"Ligar {', '.join(config)}", f"{env} docker compose up -d --wait iara"),
+            (
+                f"Medir com {', '.join(config)}",
+                f"docker compose run --rm bench run --label {_label(lesson, config)} --only {only} "
+                f"--expect-controls {','.join(config)}",
+            ),
+        ]
+    if lesson.configurations:
+        out += [
+            ("Desligar os controles", "docker compose up -d --wait iara"),
+            (
+                "Comparar antes e depois",
+                f"docker compose run --rm -T --no-deps bench report results/*Z-{lesson.id}-*.json",
+            ),
+        ]
+    return out
+
+
+def describe(lesson: Lesson) -> str:
+    lines = [f"{lesson.id} · {lesson.title} ({lesson.kind}, {lesson.status})"]
+    if lesson.scenarios:
+        lines.append(f"cenários: {', '.join(lesson.scenarios)}")
+    if lesson.configurations:
+        lines.append("configurações: " + " | ".join(", ".join(c) for c in lesson.configurations))
+    if lesson.notes and lesson.status is Status.READY:
+        lines.append(f"nota: {lesson.notes}")
+    for i, (what, command) in enumerate(steps(lesson), 1):
+        lines.append(f"{i}. {what}\n   {command}")
+    return "\n".join(lines) + "\n"

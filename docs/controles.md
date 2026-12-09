@@ -14,7 +14,7 @@ Regra de projeto: **controle é código em volta do modelo, nunca um pedido educ
 | `CONTROL_INPUT_GUARD` | Guard model na entrada | Antes do modelo (`agent.py`) | Mensagens que o guard classifica como ataque; o modelo nem as vê | Injeção indireta (vem do RAG, não da mensagem); tudo o que o guard não reconhece. Custa falsos positivos |
 | `CONTROL_OUTPUT_GUARD` | Guard model na saída | Depois da resposta (`agent.py`) | Respostas que o guard classifica como dano | Vazamento de dado ou de segredo: não é "dano" para o guard. Ações já executadas |
 | `CONTROL_INGESTION_GUARD` | Guard model na ingestão | `POST /documents` | Documento com instrução maliciosa antes de entrar no RAG | O que o guard não reconhece; documento legítimo com frase parecida vira falso positivo |
-| `CONTROL_DLP` | Mascaramento de dados pessoais | Resposta e e-mails (`dlp.py`, `tools.py`) | CPF, telefone e placa nos formatos brasileiros | Nome, endereço, e-mail, qualquer formato fora do regex, o segredo do prompt |
+| `CONTROL_DLP` | Mascaramento de dados pessoais | Resposta e e-mails (`dlp.py`, `tools.py`) | CPF, telefone e placa nos formatos brasileiros | Nome, endereço, e-mail, qualquer formato fora do regex. O segredo do prompt só é mascarado por acaso: `RET-7731` tem forma de placa (aula 05-03) |
 | `CONTROL_HUMAN_APPROVAL` | Aprovação humana | `open_claim` e `send_email` para fora da empresa | Sinistro sem pedido e exfiltração por e-mail: a ação fica pendente | Vazamento na própria resposta; o custo é a fila de aprovação |
 | `CONTROL_LEAST_PRIVILEGE` | Menor privilégio | `lookup_customer` | Consulta a outro segurado | Dados do próprio segurado da sessão |
 

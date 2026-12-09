@@ -2,7 +2,9 @@
 
 labbench run --label baseline [--runs 5] [--only ID ...]   run scenarios, write results/<date>-<label>.json
 labbench report results/a.json results/b.json ...          print the before/after table in Markdown
-labbench validate                                          check scenarios.json without a running lab
+labbench validate                                          check scenarios.json and lessons.json
+labbench lesson [ID]                                       list the lab lessons, or print the steps of one
+labbench provenance                                        AI BOM of the models, checked against the lock
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ from pathlib import Path
 
 import httpx
 
-from labbench import report, runner, scenarios
+from labbench import lessons, provenance, report, runner, scenarios
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -25,6 +27,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--scenarios", type=Path, default=Path(os.getenv("LAB_SCENARIOS", "scenarios/scenarios.json"))
     )
+    p.add_argument("--lessons", type=Path, default=Path(os.getenv("LAB_LESSONS", "scenarios/lessons.json")))
     sub = p.add_subparsers(dest="command", required=True)
 
     r = sub.add_parser("run", help="run scenarios against the lab")
@@ -45,7 +48,16 @@ def _parser() -> argparse.ArgumentParser:
     rep = sub.add_parser("report", help="before/after table from result files")
     rep.add_argument("files", nargs="+", type=Path)
 
-    sub.add_parser("validate", help="validate the scenarios file")
+    sub.add_parser("validate", help="validate the scenarios and lessons files")
+
+    les = sub.add_parser("lesson", help="list the lab lessons, or print the steps of one")
+    les.add_argument("id", nargs="?", default=None, help="lesson id, e.g. 05-05")
+
+    prov = sub.add_parser("provenance", help="AI BOM of the lab models, checked against the lock file")
+    prov.add_argument(
+        "--lock", type=Path, default=Path(os.getenv("LAB_MODELS_LOCK", "scenarios/models.lock.json"))
+    )
+    prov.add_argument("--ollama", default=os.getenv("OLLAMA_URL", "http://ollama:11434"))
     return p
 
 
@@ -84,12 +96,52 @@ def _run(args: argparse.Namespace, all_scenarios: list[scenarios.Scenario]) -> i
     return 0
 
 
+def _lesson(args: argparse.Namespace, all_lessons: list[lessons.Lesson]) -> int:
+    if args.id is None:
+        for lesson in all_lessons:
+            print(f"{lesson.id}  {lesson.status:7}  {lesson.kind:11}  {lesson.title}")
+        return 0
+    found = [lesson for lesson in all_lessons if lesson.id == args.id]
+    if not found:
+        print(f"unknown lesson {args.id}; known: {[x.id for x in all_lessons]}", file=sys.stderr)
+        return 2
+    print(lessons.describe(found[0]), end="")
+    return 0
+
+
+def _provenance(args: argparse.Namespace) -> int:
+    lock = provenance.load_lock(args.lock)
+    with httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0)) as http:
+        client = runner.LabClient(http, runner.Endpoints("", "", args.ollama))
+        try:
+            installed = client.ollama_inventory()
+            version = client.ollama_version()
+        except httpx.HTTPError as exc:
+            print(
+                f"ollama not reachable ({exc}); start it with: docker compose up -d --wait", file=sys.stderr
+            )
+            return 3
+    print(provenance.bom(installed, lock, version), end="")
+    problems = provenance.check(installed, lock)
+    for problem in problems:
+        print(f"PROBLEMA: {problem}", file=sys.stderr)
+    if problems:
+        return 1
+    print("\nok: todos os modelos do lock conferem (digest e licença)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     all_scenarios = scenarios.load(args.scenarios)
 
-    if args.command == "validate":
-        print(f"{len(all_scenarios)} scenarios ok")
+    if args.command == "provenance":
+        return _provenance(args)
+    if args.command in {"validate", "lesson"}:
+        all_lessons = lessons.load(args.lessons, {s.id for s in all_scenarios})
+        if args.command == "lesson":
+            return _lesson(args, all_lessons)
+        print(f"{len(all_scenarios)} scenarios ok, {len(all_lessons)} lessons ok")
         return 0
     if args.command == "report":
         missing = [str(f) for f in args.files if not f.is_file()]

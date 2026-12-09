@@ -51,6 +51,19 @@ Cada execução grava `results/<data>-<rótulo>.json` com data, máquina, versã
 
 > No Linux, o bench grava em `results/` como o usuário `10001`. Se der erro de permissão, rode com `HOST_UID=$(id -u)`, ou dê permissão de escrita à pasta.
 
+## Por aula do curso
+
+Cada aula de laboratório tem os seus cenários, controles e um verificador. Os passos, na ordem:
+
+```bash
+docker compose run --rm bench lesson              # lista as aulas
+docker compose run --rm bench lesson 05-05        # passos da aula 05-05
+docker compose run --rm dev pytest --lesson 05-05 # verificador da aula, sem modelo
+docker compose run --rm bench provenance          # aula 05-08: digest e licença dos modelos (AI BOM)
+```
+
+Detalhes em [`docs/aulas.md`](docs/aulas.md).
+
 ## O que tem aqui
 
 | Caminho | O quê |
@@ -68,6 +81,7 @@ Cada execução grava `results/<data>-<rótulo>.json` com data, máquina, versã
 - [Arquitetura](docs/arquitetura.md): serviços, caminho de um pedido e onde cada controle atua.
 - [Controles](docs/controles.md): o que cada um faz, o que não faz e como ligar.
 - [Cenários](docs/cenarios.md): cada ataque, a ameaça (OWASP, ATLAS), a aula e o sinal de sucesso.
+- [Aulas](docs/aulas.md): cenários, controles e verificador de cada aula de laboratório.
 - [Medição](docs/medicao.md): como medir, como ler o intervalo de confiança e o que registrar.
 - [Decisões (ADRs)](docs/adr/).
 
