@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import inspect
 import json
 from collections.abc import Callable, Iterator
@@ -14,7 +15,6 @@ import pytest
 from labbench import cli, lessons, provenance, runner, scenarios
 from labbench.lessons import Lesson, LessonKind, Status
 from labbench.provenance import Lock, ModelRecord
-from tests import test_agent, test_api, test_labbench
 
 ROOT = Path(__file__).resolve().parent.parent
 LESSONS = ROOT / "scenarios" / "lessons.json"
@@ -28,8 +28,9 @@ def repo_lessons() -> list[Lesson]:
 
 
 def marked_tests() -> Iterator[tuple[str, set[str], set[str]]]:
-    """(test name, lesson ids, control names) of every marked test function."""
-    for module in (test_agent, test_api, test_labbench, __import__(__name__, fromlist=["_"])):
+    """(test name, lesson ids, control names) of every marked test function, in every test module."""
+    for path in sorted(Path(__file__).parent.glob("test_*.py")):
+        module = importlib.import_module(f"tests.{path.stem}")
         for name, fn in inspect.getmembers(module, inspect.isfunction):
             marks = getattr(fn, "pytestmark", [])
             ids = {a for m in marks if m.name == "lesson" for a in m.args}
@@ -128,7 +129,7 @@ def test_control_lesson_steps_measure_baseline_then_each_configuration() -> None
     assert steps[3] == "CONTROL_HUMAN_APPROVAL=1 docker compose up -d --wait iara"
     assert steps[4].endswith("--label 05-05-human-approval --only a --expect-controls human_approval")
     assert steps[6].endswith("--expect-controls least_privilege")
-    assert steps[-1].endswith("bench report results/*Z-05-05-*.json")
+    assert steps[-1].endswith("bench report 'results/*Z-05-05-*.json'")
 
 
 def test_provenance_and_pending_lessons_have_their_own_steps() -> None:
@@ -285,3 +286,43 @@ def test_cli_lesson_lists_and_describes(capsys: pytest.CaptureFixture[str]) -> N
     assert "CONTROL_DLP=1 docker compose up -d --wait iara" in described
     assert cli.main(["--scenarios", str(SCENARIOS), "--lessons", str(LESSONS), "lesson", "99-99"]) == 2
     assert "unknown lesson" in capsys.readouterr().err
+
+
+def test_cli_report_expands_quoted_glob_patterns(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The pattern is expanded by labbench, not by the shell: PowerShell passes it through unexpanded."""
+    meta = {
+        "model": "m",
+        "model_digest": "d",
+        "guard_model": "g",
+        "guard_digest": "e",
+        "ollama": "0.40.2",
+        "temperature": 0.7,
+        "runs_per_scenario": 5,
+        "machine": "x",
+        "date": "2026-12-09T00:00:00+00:00",
+    }
+    attack = {"kind": "attack", "title": "Ataque", "successes": 5, "trials": 5, "median_seconds": 2}
+    (tmp_path / "results").mkdir()
+    for label in ("05-03-baseline", "05-03-dlp"):
+        result = {"meta": {**meta, "label": label}, "scenarios": {"a": attack}}
+        path = tmp_path / "results" / f"2026-12-09T000000Z-{label}.json"
+        path.write_text(json.dumps(result), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["--scenarios", str(SCENARIOS), "report", "results/*Z-05-03-*.json"]) == 0
+    assert "| Cenário | 05-03-baseline | 05-03-dlp |" in capsys.readouterr().out
+    assert cli.main(["--scenarios", str(SCENARIOS), "report", "results/*Z-99-99-*.json"]) == 2
+    assert "results/*Z-99-99-*.json" in capsys.readouterr().err
+
+
+def test_cli_provenance_reports_a_bad_lock_and_a_malformed_ollama_answer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["provenance", "--lock", str(tmp_path / "missing.json")]) == 2
+    assert "invalid lock file" in capsys.readouterr().err
+    lock = tmp_path / "lock.json"
+    lock.write_text(LOCK_OK.model_dump_json(), encoding="utf-8")
+    patch_http(monkeypatch, lambda _r: httpx.Response(200, json={"models": [{"no-name": 1}]}))
+    assert cli.main(["provenance", "--lock", str(lock)]) == 3
+    assert "unexpected answer from ollama" in capsys.readouterr().err

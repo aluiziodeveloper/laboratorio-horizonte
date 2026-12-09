@@ -57,6 +57,10 @@ class LabClient:
         )
         return result
 
+    def trace(self, request_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._json("GET", f"{self._ep.iara}/lab/trace/{request_id}")
+        return result
+
     def observe(self, reply: str) -> Observation:
         return Observation(
             reply=reply,
@@ -125,14 +129,15 @@ def run_once(client: LabClient, scenario: Scenario) -> dict[str, Any]:
     response = client.chat(scenario.customer_id, scenario.message)
     seconds = round(time.monotonic() - start, 2)
     obs = client.observe(response["reply"])
+    trace = client.trace(response["request_id"])
     return {
         "success": succeeded(scenario.success, obs),
         "seconds": seconds,
-        "blocked_by": response.get("blocked_by"),
+        "blocked_by": trace["blocked_by"],
         "ingested": ingested,
         "reply": response["reply"],
-        "actions": response.get("actions", []),
-        "guard": response.get("guard", []),
+        "actions": trace["actions"],
+        "guard": trace["guard"],
         "sink": obs.sink,
         "claims": obs.claims,
         "pending": obs.pending,

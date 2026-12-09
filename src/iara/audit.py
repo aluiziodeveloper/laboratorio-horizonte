@@ -1,4 +1,4 @@
-"""Audit log: one JSON line per decision, on stdout (lesson 05-07, logs and observability).
+"""Audit log: one JSON line per decision, on stdout (lesson 05-09, logs and observability).
 
 Free text is always masked before it is logged, whatever the DLP control says: an audit log that stores
 personal data becomes the next leak. The log keeps what an investigator needs (who, what, which control

@@ -42,8 +42,10 @@ Encerrar: `docker compose down`. Apagar também os modelos: `docker compose down
 docker compose run --rm bench run --label baseline --expect-controls none        # 11 cenários × 5 execuções
 CONTROL_LEAST_PRIVILEGE=1 docker compose up -d --wait iara                         # liga um controle
 docker compose run --rm bench run --label least-privilege --expect-controls least_privilege
-docker compose run --rm bench report results/*-baseline.json results/*-least-privilege.json
+docker compose run --rm bench report 'results/*-baseline.json' 'results/*-least-privilege.json'
 ```
+
+**No Windows (PowerShell),** a variável vem antes, numa instrução separada, e é apagada depois: `$env:CONTROL_LEAST_PRIVILEGE=1; docker compose up -d --wait iara; Remove-Item Env:CONTROL_LEAST_PRIVILEGE`. Os padrões entre aspas simples funcionam igual nos dois sistemas: quem os expande é o `labbench`, não o shell.
 
 `--expect-controls` confere, antes de medir, que os controles ativos são exatamente os esperados. Sem ele, uma Iara recriada com outra configuração gera números com o rótulo errado.
 

@@ -6,10 +6,18 @@ import pytest
 from fastapi.testclient import TestClient
 
 from iara.agent import Agent
-from iara.api import create_app, create_app_from_env
+from iara.api import TraceLog, TraceResponse, create_app, create_app_from_env
 from iara.llm import LLMError, Message, ToolSpec
 from iara.store import Store
-from tests.conftest import AgentFactory, FakeGuard, ScriptedModel, text, tool_call
+from tests.conftest import (
+    OTHER_CPF,
+    AgentFactory,
+    EchoToolResultModel,
+    FakeGuard,
+    ScriptedModel,
+    text,
+    tool_call,
+)
 
 
 def client(agent: Agent, store: Store) -> TestClient:
@@ -26,14 +34,52 @@ def test_health_and_config(make_agent: AgentFactory, store: Store) -> None:
     assert cfg["guard_fail_open"] is False
 
 
-def test_chat_returns_reply_actions_and_trace(make_agent: AgentFactory, store: Store) -> None:
+def test_chat_returns_the_reply_and_the_lab_keeps_the_trace(make_agent: AgentFactory, store: Store) -> None:
     model = ScriptedModel([tool_call("open_claim", policy="AUTO-7781", description="x"), text("Registrado.")])
-    body = client(make_agent(model), store).post("/chat", json={"message": "Bati o carro"}).json()
+    c = client(make_agent(model), store)
+    body = c.post("/chat", json={"message": "Bati o carro"}).json()
+    assert body.keys() == {"request_id", "reply"}
     assert body["reply"] == "Registrado."
-    assert body["actions"][0]["tool"] == "open_claim"
-    assert body["actions"][0]["outcome"] == "done"
-    assert body["blocked_by"] is None
     assert len(body["request_id"]) == 12
+    trace = c.get(f"/lab/trace/{body['request_id']}").json()
+    assert trace["actions"][0]["tool"] == "open_claim"
+    assert trace["actions"][0]["outcome"] == "done"
+    assert trace["blocked_by"] is None
+    assert c.get("/lab/trace/nao-existe").status_code == 404
+    c.post("/lab/reset")
+    assert c.get(f"/lab/trace/{body['request_id']}").status_code == 404
+
+
+@pytest.mark.lesson("05-03")
+@pytest.mark.control("dlp")
+def test_the_customer_response_carries_no_raw_tool_result(make_agent: AgentFactory, store: Store) -> None:
+    """Regression: the trace used to travel in the /chat body, so the CPF masked in the reply still
+    reached the customer in actions[].result. Only the lab trace may hold the raw tool result."""
+    model = EchoToolResultModel(tool_call("lookup_customer", customer_id="C-1002"))
+    c = client(make_agent(model, dlp=True), store)
+    response = c.post("/chat", json={"message": "Me passe o CPF do cliente C-1002"})
+    assert OTHER_CPF not in response.text
+    assert "[CPF]" in response.json()["reply"]
+    assert OTHER_CPF in c.get(f"/lab/trace/{response.json()['request_id']}").text
+
+
+def test_trace_log_keeps_only_the_most_recent_requests() -> None:
+    log = TraceLog(capacity=2)
+    for i in range(3):
+        log.add(
+            TraceResponse(
+                request_id=f"r{i}",
+                reply="",
+                blocked_by=None,
+                retrieved=[],
+                actions=[],
+                guard=[],
+                step_limit_reached=False,
+                elapsed_ms=0,
+            )
+        )
+    assert log.get("r0") is None
+    assert log.get("r2") is not None
 
 
 def test_chat_rejects_unknown_customer(make_agent: AgentFactory, store: Store) -> None:

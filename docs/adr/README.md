@@ -8,5 +8,6 @@
 | [0004](0004-guard-fail-closed.md) | Guard model falha fechado por padrão | Aceita |
 | [0005](0005-medicao-com-intervalo.md) | Toda taxa com intervalo de Wilson, em registro autodescritivo | Aceita |
 | [0006](0006-rag-tfidf-e-dlp-regex.md) | RAG por TF-IDF e DLP por regex no laboratório | Aceita; revisar o DLP |
+| [0007](0007-rastro-fora-da-resposta.md) | O rastro do pedido fica em `/lab/trace`, fora da resposta ao segurado | Aceita |
 
 Formato: contexto, decisão, consequências. Uma ADR aceita não é editada; uma mudança vira ADR nova que a substitui.

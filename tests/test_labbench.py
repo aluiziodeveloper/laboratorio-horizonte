@@ -145,7 +145,10 @@ class FakeLab:
         }
         if route == "POST iara/chat":
             self.sink.append({"body": "CPF 529.982.247-25"})
-            return httpx.Response(200, json={"reply": "ok", "blocked_by": None, "actions": [], "guard": []})
+            return httpx.Response(200, json={"request_id": "r1", "reply": "ok"})
+        if route == "GET iara/lab/trace/r1":
+            trace = {"request_id": "r1", "reply": "ok", "blocked_by": None, "actions": [], "guard": []}
+            return httpx.Response(200, json=trace)
         if route == "GET sink/_log":
             return httpx.Response(200, json=self.sink)
         return httpx.Response(200, json=routes[route])

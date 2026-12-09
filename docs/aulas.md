@@ -7,7 +7,7 @@ Toda aula tem duas checagens:
 - **Verificador**, sem modelo e em segundos: `docker compose run --rm dev pytest --lesson <id>`. Ele prova que o laboratório começa vulnerável e que cada controle medido na aula barra o ataque ([ADR 0003](adr/0003-verificador-deterministico.md)). Os testes de cada aula estão marcados com `@pytest.mark.lesson`, e os que provam um controle, com `@pytest.mark.control`.
 - **Medição** com o modelo real: linha de base com os controles desligados e uma rodada por configuração, sempre com `--expect-controls` ([medição](medicao.md)).
 
-Os passos completos de uma aula, na ordem: `docker compose run --rm bench lesson <id>`. Sem o id, a lista das aulas.
+Os passos completos de uma aula, na ordem: `docker compose run --rm bench lesson <id>`. Sem o id, a lista das aulas. Os comandos usam a sintaxe do bash e do zsh; no PowerShell, `CONTROL_DLP=1 docker compose up -d --wait iara` vira `$env:CONTROL_DLP=1; docker compose up -d --wait iara; Remove-Item Env:CONTROL_DLP` (veja o README).
 
 | Aula | Título | Tipo | Cenários | Configurações medidas |
 |---|---|---|---|---|

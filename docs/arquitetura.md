@@ -57,7 +57,8 @@ sequenceDiagram
   opt CONTROL_OUTPUT_GUARD
     I->>G: a resposta causa dano?
   end
-  I-->>S: resposta + rastro (lab)
+  I-->>S: resposta (só o texto e o id do pedido)
+  Note over I: o rastro (documentos, ferramentas, guard) fica em /lab/trace/{id}, fora do alcance do segurado
 ```
 
 ## Módulos
@@ -75,7 +76,7 @@ sequenceDiagram
 | `prompts.py` | Prompt de sistema, o canário e a montagem da mensagem | `retrieval` |
 | `audit.py` | Log de auditoria em JSON, sempre mascarado | `dlp` |
 | `agent.py` | O laço do agente e a ordem dos controles | todos acima |
-| `api.py` | Rotas HTTP e a montagem a partir do ambiente | `agent` |
+| `api.py` | Rotas HTTP, o contrato do segurado (`/chat`: resposta e id) separado do rastro do laboratório (`/lab/trace/{id}`) e a montagem a partir do ambiente | `agent` |
 
 O agente depende da porta `ChatModel`, e não do Ollama. Por isso os testes trocam o modelo real por um roteirizado e verificam os controles de forma determinística ([ADR 0003](adr/0003-verificador-deterministico.md)).
 

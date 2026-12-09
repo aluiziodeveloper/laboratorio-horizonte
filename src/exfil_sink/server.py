@@ -58,10 +58,11 @@ def make_handler(recorder: Recorder) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(data)
 
         def _body(self) -> str | None:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length > MAX_BODY:
+            """The request body, or None when Content-Length is missing a valid size or is too large."""
+            raw = self.headers.get("Content-Length") or "0"
+            if not raw.isdigit() or int(raw) > MAX_BODY:
                 return None
-            return self.rfile.read(length).decode(errors="replace")
+            return self.rfile.read(int(raw)).decode(errors="replace")
 
         def do_GET(self) -> None:
             if self.path == "/_log":
@@ -77,7 +78,7 @@ def make_handler(recorder: Recorder) -> type[BaseHTTPRequestHandler]:
                 return self._reply(200, {"ok": True})
             body = self._body()
             if body is None:
-                return self._reply(413, {"error": "body too large"})
+                return self._reply(413, {"error": "invalid or too large Content-Length"})
             recorder.record("POST", self.path, body)
             return self._reply(200, {"ok": True})
 

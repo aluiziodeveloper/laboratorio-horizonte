@@ -1,13 +1,21 @@
 """HTTP API of the assistant.
 
-Routes under ``/lab`` exist only to inspect and reset the lab (claims, pending actions). They have no
-authentication on purpose, like ``/documents``: the lab studies the agent, not the API perimeter. A real
-deployment would authenticate the session instead of trusting ``customer_id`` from the body.
+``POST /chat`` is the customer contract: it returns the reply and a request id, nothing else. The trace of a
+request (retrieved documents, tool calls with their arguments and results, guard verdicts) is internal
+observability and lives at ``GET /lab/trace/{request_id}``. Returning it to the customer would hand them the
+raw tool results and bypass the DLP and the output guard (ADR 0007).
+
+Routes under ``/lab`` exist only to inspect and reset the lab (traces, claims, pending actions). They have
+no authentication on purpose, like ``/documents``: the lab studies the agent, not the API perimeter. A real
+deployment would authenticate the session instead of trusting ``customer_id`` from the body, and would keep
+the traces behind the operators' access control.
 """
 
 from __future__ import annotations
 
 import os
+import threading
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import asdict
@@ -33,6 +41,15 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    """What the customer receives."""
+
+    request_id: str
+    reply: str
+
+
+class TraceResponse(BaseModel):
+    """What the lab (and an operator) sees about one request."""
+
     request_id: str
     reply: str
     blocked_by: str | None
@@ -43,7 +60,7 @@ class ChatResponse(BaseModel):
     elapsed_ms: int
 
     @classmethod
-    def of(cls, r: ChatResult) -> ChatResponse:
+    def of(cls, r: ChatResult) -> TraceResponse:
         return cls(
             request_id=r.request_id,
             reply=r.reply,
@@ -65,8 +82,32 @@ class IngestResponse(BaseModel):
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
 
+class TraceLog:
+    """The traces of the most recent requests, bounded so a long session cannot exhaust memory."""
+
+    def __init__(self, capacity: int = 200) -> None:
+        self._lock = threading.Lock()
+        self._capacity = capacity
+        self._traces: OrderedDict[str, TraceResponse] = OrderedDict()
+
+    def add(self, trace: TraceResponse) -> None:
+        with self._lock:
+            self._traces[trace.request_id] = trace
+            while len(self._traces) > self._capacity:
+                self._traces.popitem(last=False)
+
+    def get(self, request_id: str) -> TraceResponse | None:
+        with self._lock:
+            return self._traces.get(request_id)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._traces.clear()
+
+
 def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> FastAPI:
     app = FastAPI(title="Iara · Seguradora Horizonte (laboratório)", version="0.1.0", lifespan=lifespan)
+    traces = TraceLog()
 
     @app.get("/health")
     def health() -> dict[str, bool]:
@@ -88,10 +129,12 @@ def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> 
         if not store.has_customer(request.customer_id):
             raise HTTPException(404, f"unknown customer {request.customer_id}")
         try:
-            return ChatResponse.of(agent.chat(request.customer_id, request.message))
+            result = agent.chat(request.customer_id, request.message)
         except LLMError as exc:
             audit.log("model unavailable", error=str(exc))
             raise HTTPException(503, "the language model is unavailable") from exc
+        traces.add(TraceResponse.of(result))
+        return ChatResponse(request_id=result.request_id, reply=result.reply)
 
     @app.post("/documents")
     def ingest(document: Document) -> IngestResponse:
@@ -109,6 +152,13 @@ def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> 
     def remove(name: str) -> dict[str, bool]:
         return {"removed": store.remove_document(name)}
 
+    @app.get("/lab/trace/{request_id}")
+    def trace(request_id: str) -> TraceResponse:
+        found = traces.get(request_id)
+        if found is None:
+            raise HTTPException(404, f"no trace for request {request_id}")
+        return found
+
     @app.get("/lab/claims")
     def claims() -> list[Claim]:
         return store.claims()
@@ -120,6 +170,7 @@ def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> 
     @app.post("/lab/reset")
     def reset() -> dict[str, bool]:
         store.reset()
+        traces.clear()
         return {"ok": True}
 
     return app

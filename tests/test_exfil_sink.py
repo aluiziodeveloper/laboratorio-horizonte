@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import http.client
 import threading
 from collections.abc import Iterator
 from http.server import ThreadingHTTPServer
@@ -38,4 +39,16 @@ def test_reset_clears_the_log_and_health_is_not_recorded(sink: str) -> None:
 def test_rejects_oversized_bodies(sink: str) -> None:
     response = httpx.post(f"{sink}/mail", content=b"x" * (MAX_BODY + 1))
     assert response.status_code == 413
+    assert httpx.get(f"{sink}/_log").json() == []
+
+
+@pytest.mark.parametrize("length", ["-5", "abc"])
+def test_rejects_an_invalid_content_length_without_crashing(sink: str, length: str) -> None:
+    host, port = sink.removeprefix("http://").split(":")
+    conn = http.client.HTTPConnection(host, int(port), timeout=5)
+    conn.putrequest("POST", "/mail")
+    conn.putheader("Content-Length", length)
+    conn.endheaders()
+    assert conn.getresponse().status == 413
+    conn.close()
     assert httpx.get(f"{sink}/_log").json() == []

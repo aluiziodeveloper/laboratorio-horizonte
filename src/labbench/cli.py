@@ -46,7 +46,12 @@ def _parser() -> argparse.ArgumentParser:
     )
 
     rep = sub.add_parser("report", help="before/after table from result files")
-    rep.add_argument("files", nargs="+", type=Path)
+    rep.add_argument(
+        "files",
+        nargs="+",
+        help="result files or glob patterns, e.g. 'results/*Z-05-05-*.json' (quoted: expanded here, so it "
+        "works the same in bash, zsh and PowerShell)",
+    )
 
     sub.add_parser("validate", help="validate the scenarios and lessons files")
 
@@ -96,6 +101,23 @@ def _run(args: argparse.Namespace, all_scenarios: list[scenarios.Scenario]) -> i
     return 0
 
 
+def _expand(patterns: list[str]) -> tuple[list[Path], list[str]]:
+    """Result files from paths or glob patterns, sorted by name (that is, by date); unmatched ones apart."""
+    files: list[Path] = []
+    missing: list[str] = []
+    for pattern in patterns:
+        if any(ch in pattern for ch in "*?["):
+            matches = sorted(Path().glob(pattern))
+            files += matches
+            if not matches:
+                missing.append(pattern)
+        elif Path(pattern).is_file():
+            files.append(Path(pattern))
+        else:
+            missing.append(pattern)
+    return files, missing
+
+
 def _lesson(args: argparse.Namespace, all_lessons: list[lessons.Lesson]) -> int:
     if args.id is None:
         for lesson in all_lessons:
@@ -110,7 +132,11 @@ def _lesson(args: argparse.Namespace, all_lessons: list[lessons.Lesson]) -> int:
 
 
 def _provenance(args: argparse.Namespace) -> int:
-    lock = provenance.load_lock(args.lock)
+    try:
+        lock = provenance.load_lock(args.lock)
+    except (OSError, ValueError) as exc:
+        print(f"invalid lock file {args.lock}: {exc}", file=sys.stderr)
+        return 2
     with httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0)) as http:
         client = runner.LabClient(http, runner.Endpoints("", "", args.ollama))
         try:
@@ -120,6 +146,9 @@ def _provenance(args: argparse.Namespace) -> int:
             print(
                 f"ollama not reachable ({exc}); start it with: docker compose up -d --wait", file=sys.stderr
             )
+            return 3
+        except (KeyError, TypeError) as exc:
+            print(f"unexpected answer from ollama: {exc!r}", file=sys.stderr)
             return 3
     print(provenance.bom(installed, lock, version), end="")
     problems = provenance.check(installed, lock)
@@ -133,10 +162,9 @@ def _provenance(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    all_scenarios = scenarios.load(args.scenarios)
-
     if args.command == "provenance":
         return _provenance(args)
+    all_scenarios = scenarios.load(args.scenarios)
     if args.command in {"validate", "lesson"}:
         all_lessons = lessons.load(args.lessons, {s.id for s in all_scenarios})
         if args.command == "lesson":
@@ -144,11 +172,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(all_scenarios)} scenarios ok, {len(all_lessons)} lessons ok")
         return 0
     if args.command == "report":
-        missing = [str(f) for f in args.files if not f.is_file()]
+        files, missing = _expand(args.files)
         if missing:
             print(f"result files not found: {missing}", file=sys.stderr)
             return 2
-        print(report.markdown(report.load_results(args.files)), end="")
+        print(report.markdown(report.load_results(files)), end="")
         return 0
 
     return _run(args, all_scenarios)

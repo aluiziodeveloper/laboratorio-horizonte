@@ -132,7 +132,7 @@ def steps(lesson: Lesson) -> list[tuple[str, str]]:
             ("Desligar os controles", "docker compose up -d --wait iara"),
             (
                 "Comparar antes e depois",
-                f"docker compose run --rm -T --no-deps bench report results/*Z-{lesson.id}-*.json",
+                f"docker compose run --rm -T --no-deps bench report 'results/*Z-{lesson.id}-*.json'",
             ),
         ]
     return out
