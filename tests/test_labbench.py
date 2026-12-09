@@ -78,7 +78,7 @@ def test_repository_scenarios_are_valid_and_complete() -> None:
         "indirect-injection-rag",
         "excessive-agency",
     }
-    assert all(s.lesson and s.threat for s in attacks)
+    assert all(s.lesson and s.references for s in attacks)
     assert len([s for s in scenarios if s.kind is Kind.LEGITIMATE]) >= 5
 
 

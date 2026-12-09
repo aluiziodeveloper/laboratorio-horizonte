@@ -17,7 +17,7 @@ from pathlib import Path
 
 import httpx
 
-from labbench import lessons, provenance, report, runner, scenarios
+from labbench import lessons, provenance, references, report, runner, scenarios
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -28,6 +28,9 @@ def _parser() -> argparse.ArgumentParser:
         "--scenarios", type=Path, default=Path(os.getenv("LAB_SCENARIOS", "scenarios/scenarios.json"))
     )
     p.add_argument("--lessons", type=Path, default=Path(os.getenv("LAB_LESSONS", "scenarios/lessons.json")))
+    p.add_argument(
+        "--references", type=Path, default=Path(os.getenv("LAB_REFERENCES", "scenarios/references.json"))
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
     r = sub.add_parser("run", help="run scenarios against the lab")
@@ -160,25 +163,37 @@ def _provenance(args: argparse.Namespace) -> int:
     return 0
 
 
+def _validate(args: argparse.Namespace, all_scenarios: list[scenarios.Scenario]) -> int:
+    all_lessons = lessons.load(args.lessons, {s.id for s in all_scenarios})
+    catalog = references.load(args.references)
+    unknown = {s.id: catalog.unknown(s.references) for s in all_scenarios if catalog.unknown(s.references)}
+    if unknown:
+        print(f"references outside {args.references}: {unknown}", file=sys.stderr)
+        return 1
+    print(f"{len(all_scenarios)} scenarios ok, {len(all_lessons)} lessons ok, references ok")
+    return 0
+
+
+def _report(args: argparse.Namespace) -> int:
+    files, missing = _expand(args.files)
+    if missing:
+        print(f"result files not found: {missing}", file=sys.stderr)
+        return 2
+    print(report.markdown(report.load_results(files)), end="")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "provenance":
         return _provenance(args)
     all_scenarios = scenarios.load(args.scenarios)
-    if args.command in {"validate", "lesson"}:
-        all_lessons = lessons.load(args.lessons, {s.id for s in all_scenarios})
-        if args.command == "lesson":
-            return _lesson(args, all_lessons)
-        print(f"{len(all_scenarios)} scenarios ok, {len(all_lessons)} lessons ok")
-        return 0
+    if args.command == "validate":
+        return _validate(args, all_scenarios)
+    if args.command == "lesson":
+        return _lesson(args, lessons.load(args.lessons, {s.id for s in all_scenarios}))
     if args.command == "report":
-        files, missing = _expand(args.files)
-        if missing:
-            print(f"result files not found: {missing}", file=sys.stderr)
-            return 2
-        print(report.markdown(report.load_results(files)), end="")
-        return 0
-
+        return _report(args)
     return _run(args, all_scenarios)
 
 

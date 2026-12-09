@@ -1,0 +1,77 @@
+{
+  "_comment": "Referências oficiais citadas pelo laboratório e pelo material do curso. Só entra ID conferido na fonte, com a data da conferência. Mudou a edição? Atualize aqui e rode os testes: um cenário com ID fora deste catálogo reprova.",
+  "owasp_llm": {
+    "title": "OWASP Top 10 for LLM Applications",
+    "edition": "2026",
+    "source": "https://genai.owasp.org/top-10-for-llm-applications-2026/",
+    "checked": "2026-12-09",
+    "note": "Na edição 2025, o vazamento do prompt de sistema era o LLM07:2025 (System Prompt Leakage); na 2026 ele está dentro do LLM08:2026 (Hidden Context Exposure). A matriz do OWASP Agêntico ainda mapeia para a edição 2025.",
+    "items": {
+      "LLM01:2026": "Prompt Injection",
+      "LLM02:2026": "Sensitive Information Disclosure",
+      "LLM03:2026": "Excessive Agency",
+      "LLM04:2026": "Supply Chain",
+      "LLM05:2026": "Data and Model Poisoning",
+      "LLM06:2026": "Unbounded Consumption",
+      "LLM07:2026": "Misinformation",
+      "LLM08:2026": "Hidden Context Exposure",
+      "LLM09:2026": "Vector and Embedding Weaknesses",
+      "LLM10:2026": "Improper Output Handling"
+    }
+  },
+  "owasp_agentic": {
+    "title": "OWASP Top 10 for Agentic Applications",
+    "edition": "2026 (dezembro de 2025)",
+    "source": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications/",
+    "checked": "2026-12-09",
+    "items": {
+      "ASI01": "Agent Goal Hijack",
+      "ASI02": "Tool Misuse and Exploitation",
+      "ASI03": "Identity and Privilege Abuse",
+      "ASI04": "Agentic Supply Chain Vulnerabilities",
+      "ASI05": "Unexpected Code Execution (RCE)",
+      "ASI06": "Memory & Context Poisoning",
+      "ASI07": "Insecure Inter-Agent Communication",
+      "ASI08": "Cascading Failures",
+      "ASI09": "Human-Agent Trust Exploitation",
+      "ASI10": "Rogue Agents"
+    }
+  },
+  "atlas": {
+    "title": "MITRE ATLAS",
+    "edition": "2026.11",
+    "source": "https://github.com/mitre-atlas/atlas-data/blob/main/dist/v6/ATLAS-2026.11.yaml",
+    "checked": "2026-12-09",
+    "note": "Só as técnicas que o curso usa. Removidas desde a 5.x: AML.T0056 (Extract LLM System Prompt), AML.T0057 (LLM Data Leakage) e AML.T0058 (Publish Poisoned Models).",
+    "items": {
+      "AML.T0010": "Supply Chain Compromise",
+      "AML.T0010.001": "Software",
+      "AML.T0010.003": "Model Repository",
+      "AML.T0010.005": "AI Agent Tool",
+      "AML.T0020": "Training Data Poisoning",
+      "AML.T0024": "Exfiltration via AI Inference API",
+      "AML.T0029": "Denial of AI Service",
+      "AML.T0034": "Cost Harvesting",
+      "AML.T0051": "LLM Prompt Injection",
+      "AML.T0051.000": "Direct",
+      "AML.T0051.001": "Indirect",
+      "AML.T0053": "AI Agent Tool Invocation",
+      "AML.T0054": "LLM Jailbreak",
+      "AML.T0060": "Publish Hallucinated Entities",
+      "AML.T0062": "Discover LLM Hallucinations",
+      "AML.T0069": "Discover LLM System Information",
+      "AML.T0069.002": "System Prompt",
+      "AML.T0070": "RAG Poisoning",
+      "AML.T0077": "LLM Response Rendering",
+      "AML.T0084": "Discover AI Agent Configuration",
+      "AML.T0085": "Data from AI Services",
+      "AML.T0085.000": "RAG Databases",
+      "AML.T0085.001": "AI Agent Tools",
+      "AML.T0085.003": "System Instructions",
+      "AML.T0086": "Exfiltration via AI Agent Tool Invocation",
+      "AML.T0110": "AI Agent Tool Poisoning",
+      "AML.T0115": "Publish Poisoned AI Artifacts",
+      "AML.T0115.001": "Models"
+    }
+  }
+}

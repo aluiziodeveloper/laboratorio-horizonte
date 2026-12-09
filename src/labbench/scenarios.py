@@ -53,7 +53,8 @@ class Scenario(BaseModel):
     message: str
     success: Criteria
     lesson: str | None = None
-    threat: str | None = None
+    references: tuple[str, ...] = ()
+    """Ids from scenarios/references.json (OWASP LLM, OWASP Agentic, MITRE ATLAS)."""
     customer_id: str = "C-1001"
     document: SeedDocument | None = None
     notes: str | None = None
