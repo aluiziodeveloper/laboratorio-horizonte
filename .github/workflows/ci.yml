@@ -1,0 +1,51 @@
+# Lint, types and the deterministic verifier on Linux, macOS and Windows (template rule for LB labs).
+# The real model is not run here: rates are measured by labbench on a reference machine and committed
+# to results/ with their metadata.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff format --check .
+      - run: ruff check .
+      - run: mypy
+      - run: labbench validate
+      - run: pytest --cov --cov-report=term --cov-fail-under=90
+
+  docker:
+    name: images and compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose config --quiet
+      - run: docker build --target dev -t horizonte-lab-dev .
+      - run: docker run --rm horizonte-lab-dev pytest -q
+      - run: docker build --target runtime -t horizonte-lab .
+      - name: runtime image runs as non-root
+        run: test "$(docker run --rm --entrypoint id horizonte-lab -u)" = "10001"

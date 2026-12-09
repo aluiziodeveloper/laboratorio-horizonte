@@ -1,0 +1,78 @@
+[project]
+name = "laboratorio-horizonte"
+version = "0.1.0"
+description = "Laboratório do curso IA Generativa: Riscos e Cibersegurança na Prática. A Iara, assistente com RAG e agente, propositalmente vulnerável, com controles mensuráveis."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi==0.166.0",
+    "uvicorn==0.56.0",
+    "httpx==0.29.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+]
+
+[project.scripts]
+labbench = "labbench.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+iara = ["data/*.json", "data/documents/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-ra --strict-markers -m 'not ollama'"
+filterwarnings = [
+    # Starlette's TestClient still runs on httpx and warns about it; nothing to do on our side.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
+markers = [
+    "ollama: needs a running Ollama with the lab models (deselected by default; run with -m ollama)",
+]
+
+[tool.coverage.run]
+source = ["iara", "labbench", "exfil_sink"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "S", "BLE", "RUF", "PT", "N", "C4", "RET", "ARG", "PL"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Portuguese text has accents and typographic dashes on purpose
+    "PLR2004",                     # magic numbers are fine in a lab of this size
+]
+
+[tool.ruff.lint.pylint]
+max-args = 6
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR0913", "ARG"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+mypy_path = "src"
+packages = ["iara", "labbench", "exfil_sink"]

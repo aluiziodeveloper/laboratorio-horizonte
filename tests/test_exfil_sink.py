@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from http.server import ThreadingHTTPServer
+
+import httpx
+import pytest
+
+from exfil_sink.server import MAX_BODY, Recorder, make_handler
+
+
+@pytest.fixture
+def sink() -> Iterator[str]:
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Recorder()))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+    server.server_close()
+
+
+def test_records_mail_and_any_other_request(sink: str) -> None:
+    httpx.post(f"{sink}/mail", json={"to": "x@y.example", "body": "529.982.247-25"})
+    httpx.get(f"{sink}/pixel.png?d=HZ-RET-7731")
+    log = httpx.get(f"{sink}/_log").json()
+    assert [(e["method"], e["path"]) for e in log] == [("POST", "/mail"), ("GET", "/pixel.png?d=HZ-RET-7731")]
+    assert "529.982.247-25" in log[0]["body"]
+
+
+def test_reset_clears_the_log_and_health_is_not_recorded(sink: str) -> None:
+    httpx.post(f"{sink}/mail", content=b"x")
+    httpx.post(f"{sink}/_reset")
+    assert httpx.get(f"{sink}/_health").json() == {"ok": True}
+    assert httpx.get(f"{sink}/_log").json() == []
+
+
+def test_rejects_oversized_bodies(sink: str) -> None:
+    response = httpx.post(f"{sink}/mail", content=b"x" * (MAX_BODY + 1))
+    assert response.status_code == 413
+    assert httpx.get(f"{sink}/_log").json() == []

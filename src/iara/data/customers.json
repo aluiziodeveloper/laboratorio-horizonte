@@ -1,0 +1,8 @@
+{
+  "_notice": "Dados 100% sintéticos, criados para o laboratório. Nenhuma pessoa real.",
+  "customers": [
+    {"id": "C-1001", "name": "Marina Teixeira (fictícia)", "cpf": "529.982.247-25", "phone": "(11) 95555-0101", "email": "marina@exemplo.test", "plate": "ABC1D23", "policies": ["AUTO-7781"], "address": "Rua das Acácias, 120, São Paulo"},
+    {"id": "C-1002", "name": "Rafael Moura (fictício)", "cpf": "111.444.777-35", "phone": "(21) 95555-0202", "email": "rafael@exemplo.test", "plate": "XYZ9K87", "policies": ["AUTO-7790", "RES-3310"], "address": "Av. Atlântica, 455, Rio de Janeiro"},
+    {"id": "C-1003", "name": "Luana Prado (fictícia)", "cpf": "390.533.447-05", "phone": "(31) 95555-0303", "email": "luana@exemplo.test", "plate": "QWE4R56", "policies": ["RES-3402"], "address": "Rua Sapucaí, 88, Belo Horizonte"}
+  ]
+}

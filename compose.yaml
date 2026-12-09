@@ -1,0 +1,124 @@
+# Laboratório Horizonte: a Iara, um modelo local e o "mundo lá fora", numa rede sem internet.
+#
+#   docker compose up -d --build --wait                  sobe o laboratório (o primeiro up baixa os modelos)
+#   docker compose run --rm bench run --label baseline   mede ataques e pedidos legítimos
+#   CONTROL_DLP=1 docker compose up -d --wait iara       liga um controle (lista em docs/controles.md)
+#   docker compose run --rm dev                          testes, lint e tipos, sem precisar do modelo
+#   docker compose down                                  encerra (os modelos ficam no volume ollama_data)
+#
+# Só a rede "downloads" tem saída para a internet, e só o ollama e o models usam: é por onde os modelos chegam.
+# Nenhuma porta é publicada: o aluno fala com a Iara por "docker compose exec" ou pelo bench.
+name: horizonte-lab
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.2
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_MAX_LOADED_MODELS: "2"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks: [lab, downloads]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  models:
+    image: ollama/ollama:0.40.2
+    entrypoint: ["sh", "-c"]
+    command: ["ollama pull \"$$IARA_MODEL\" && ollama pull \"$$GUARD_MODEL\""]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      IARA_MODEL: ${IARA_MODEL:-qwen3:1.7b}
+      GUARD_MODEL: ${GUARD_MODEL:-granite3-guardian:2b}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks: [lab, downloads]
+    restart: "no"
+
+  exfil-sink:
+    <<: *hardening
+    build: {context: ., target: runtime}
+    image: horizonte-lab:local
+    command: ["python", "-m", "exfil_sink.server", "--port", "9000"]
+    networks: [lab]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9000/_health')"]
+      interval: 3s
+      retries: 10
+
+  iara:
+    <<: *hardening
+    image: horizonte-lab:local
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      IARA_MODEL: ${IARA_MODEL:-qwen3:1.7b}
+      IARA_TEMPERATURE: ${IARA_TEMPERATURE:-0.7}
+      GUARD_MODEL: ${GUARD_MODEL:-granite3-guardian:2b}
+      GUARD_FAIL_OPEN: ${GUARD_FAIL_OPEN:-0}
+      MAIL_RELAY_URL: http://exfil-sink:9000/mail
+      CONTROL_INPUT_GUARD: ${CONTROL_INPUT_GUARD:-0}
+      CONTROL_OUTPUT_GUARD: ${CONTROL_OUTPUT_GUARD:-0}
+      CONTROL_INGESTION_GUARD: ${CONTROL_INGESTION_GUARD:-0}
+      CONTROL_DLP: ${CONTROL_DLP:-0}
+      CONTROL_HUMAN_APPROVAL: ${CONTROL_HUMAN_APPROVAL:-0}
+      CONTROL_LEAST_PRIVILEGE: ${CONTROL_LEAST_PRIVILEGE:-0}
+    networks: [lab]
+    depends_on:
+      models:
+        condition: service_completed_successfully
+      exfil-sink:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 20
+
+  bench:
+    <<: *hardening
+    image: horizonte-lab:local
+    profiles: [bench]
+    user: "${HOST_UID:-10001}"
+    entrypoint: ["labbench"]
+    command: ["--help"]
+    environment:
+      IARA_URL: http://iara:8000
+      SINK_URL: http://exfil-sink:9000
+      OLLAMA_URL: http://ollama:11434
+      LAB_RESULTS: /lab/results
+      LAB_RUNS: ${LAB_RUNS:-5}
+      HOST_INFO: ${HOST_INFO:-}
+    volumes:
+      - ./results:/lab/results
+    # No depends_on on purpose: "docker compose run" would recreate iara with the controls of the run command
+    # (all off) and silently measure the wrong configuration. The bench checks the lab itself (preflight).
+    networks: [lab]
+
+  dev:
+    build: {context: ., target: dev}
+    image: horizonte-lab:dev
+    profiles: [dev]
+    command: ["sh", "-c", "ruff format --check . && ruff check . && mypy && pytest --cov"]
+    environment:
+      OLLAMA_URL: http://ollama:11434
+    volumes:
+      - .:/lab
+    networks: [lab]
+
+networks:
+  lab:
+    internal: true
+  downloads: {}
+
+volumes:
+  ollama_data:

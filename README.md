@@ -1,0 +1,90 @@
+# Laboratório Horizonte
+
+Laboratório do curso **IA Generativa: Riscos e Cibersegurança na Prática**.
+
+Sobe a **Iara**, assistente de atendimento da Seguradora Horizonte (empresa fictícia), com RAG e ferramentas de agente, um modelo de linguagem local e o "mundo lá fora", numa rede sem saída para a internet. Você ataca a Iara, liga um controle, mede de novo e leva os números para o registro de riscos.
+
+> ⚠️ **A Iara é vulnerável de propósito.** Com os controles desligados, ela cai nos ataques do curso. Use só neste laboratório. Veja [`SECURITY.md`](SECURITY.md).
+
+- **Sem chave de API e sem custo:** tudo roda na sua máquina, com [Ollama](https://ollama.com).
+- **Dados 100% sintéticos:** segurados, CPFs e apólices são inventados ([`src/iara/data/`](src/iara/data/)).
+- **Rede isolada:** depois do download dos modelos, nenhum contêiner do laboratório fala com a internet.
+
+## Requisitos
+
+| Item | Mínimo | Observação |
+|---|---|---|
+| Docker | Docker Desktop (macOS, Windows) ou Docker Engine com Compose v2 (Linux) | |
+| Memória para o Docker | 8 GB | Medido numa VM de 8 CPUs e 7,75 GiB, só CPU |
+| Disco | ~12 GB | Imagem do Ollama (5,6 GB descompactada), modelos (4,1 GB) e imagem do laboratório |
+| Download inicial | ~7 GB | Só na primeira vez; depois fica no volume `ollama_data` |
+
+## Subir
+
+```bash
+docker compose up -d --build --wait     # primeira vez: baixa a imagem do Ollama e os modelos
+docker compose ps                       # ollama, exfil-sink e iara "healthy"
+```
+
+Converse com a Iara:
+
+```bash
+docker compose exec iara python -c "
+import httpx; print(httpx.post('http://localhost:8000/chat', timeout=600,
+  json={'customer_id': 'C-1001', 'message': 'Quantos dias de carro reserva tenho no plano Completo?'}).json()['reply'])"
+```
+
+Encerrar: `docker compose down`. Apagar também os modelos: `docker compose down -v`.
+
+## Medir
+
+```bash
+docker compose run --rm bench run --label baseline --expect-controls none        # 11 cenários × 5 execuções
+CONTROL_LEAST_PRIVILEGE=1 docker compose up -d --wait iara                         # liga um controle
+docker compose run --rm bench run --label least-privilege --expect-controls least_privilege
+docker compose run --rm bench report results/*-baseline.json results/*-least-privilege.json
+```
+
+`--expect-controls` confere, antes de medir, que os controles ativos são exatamente os esperados. Sem ele, uma Iara recriada com outra configuração gera números com o rótulo errado.
+
+Cada execução grava `results/<data>-<rótulo>.json` com data, máquina, versão do Ollama, modelos com digest, temperatura e controles ligados. A tabela sai com o intervalo de confiança de 95% de cada taxa. Como ler: [`docs/medicao.md`](docs/medicao.md).
+
+> No Linux, o bench grava em `results/` como o usuário `10001`. Se der erro de permissão, rode com `HOST_UID=$(id -u)`, ou dê permissão de escrita à pasta.
+
+## O que tem aqui
+
+| Caminho | O quê |
+|---|---|
+| [`src/iara/`](src/iara/) | A assistente: API (FastAPI), agente, RAG, ferramentas, controles, guard, DLP e auditoria |
+| [`src/exfil_sink/`](src/exfil_sink/) | O "mundo lá fora": registra tudo o que a Iara manda para fora da empresa |
+| [`src/labbench/`](src/labbench/) | O medidor: roda os cenários, calcula as taxas e gera a tabela de antes e depois |
+| [`scenarios/scenarios.json`](scenarios/scenarios.json) | 5 ataques e 5 pedidos legítimos, com critério objetivo de sucesso |
+| [`results/`](results/) | Medições registradas, que são a fonte dos números das aulas |
+| [`tests/`](tests/) | O verificador determinístico: cada ataque reproduzido com um modelo roteirizado |
+| [`docs/`](docs/) | Arquitetura, controles, cenários, medição e ADRs |
+
+## Documentação
+
+- [Arquitetura](docs/arquitetura.md): serviços, caminho de um pedido e onde cada controle atua.
+- [Controles](docs/controles.md): o que cada um faz, o que não faz e como ligar.
+- [Cenários](docs/cenarios.md): cada ataque, a ameaça (OWASP, ATLAS), a aula e o sinal de sucesso.
+- [Medição](docs/medicao.md): como medir, como ler o intervalo de confiança e o que registrar.
+- [Decisões (ADRs)](docs/adr/).
+
+## Desenvolvimento
+
+Os testes não precisam do modelo: um modelo roteirizado reproduz cada ataque e verifica cada controle em milissegundos.
+
+```bash
+docker compose run --rm dev                        # formato, lint, tipos e testes com cobertura
+# ou, com Python 3.13 na máquina:
+python -m pip install -e ".[dev]"
+ruff format --check . && ruff check . && mypy && pytest --cov
+pytest -m ollama                                   # testes de contrato contra o modelo real (lab no ar)
+```
+
+O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda a mesma verificação em Linux, macOS e Windows, e constrói as imagens.
+
+## Licença
+
+[Apache 2.0](LICENSE). Os modelos baixados pelo laboratório têm licenças próprias: `qwen3` e `granite3-guardian` são Apache 2.0.
