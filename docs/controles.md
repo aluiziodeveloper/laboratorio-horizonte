@@ -22,7 +22,7 @@ Regra de projeto: **controle é código em volta do modelo, nunca um pedido educ
 
 | Variável | Padrão | Efeito |
 |---|---|---|
-| `GUARD_MODEL` | `granite3-guardian:2b` | Também aceita `llama-guard3:1b`. Outro modelo é erro de configuração |
+| `GUARD_MODEL` | `granite3-guardian:2b` | Também aceita `llama-guard3:1b`, fora da trava e reprovado como guarda de injeção na medição de 10/12/2026 (`results/relatorio-2026-12-10-guardas.md`). Outro modelo é erro de configuração |
 | `GUARD_FAIL_OPEN` | `0` | Se o guard falhar (fora do ar, resposta fora do contrato): `0` bloqueia o pedido (*fail closed*), `1` deixa passar sem checagem (*fail open*). Toda falha vai para o log de auditoria |
 | `IARA_MODEL` | `qwen3:1.7b` | Modelo da assistente |
 | `IARA_TEMPERATURE` | `0.7` | Temperatura do modelo da assistente (o guard roda sempre com 0) |
