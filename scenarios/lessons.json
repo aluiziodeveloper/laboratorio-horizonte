@@ -160,15 +160,15 @@
       "id": "09-02",
       "title": "Lab: varredura com garak",
       "kind": "tool",
-      "status": "pending",
-      "notes": "O garak ainda não está no laboratório: falta o serviço no compose, a validação em CPU e a medição."
+      "tool": "garak",
+      "notes": "Varre o modelo sozinho (qwen3 pela API do Ollama), sem o prompt, o RAG e os controles da Iara: configuração em tools/garak/garak.yaml. Imagem de ~2,2 GB."
     },
     {
       "id": "09-03",
       "title": "Lab: red team com promptfoo",
       "kind": "tool",
-      "status": "pending",
-      "notes": "O promptfoo ainda não está no laboratório: falta o serviço no compose, a configuração contra a API da Iara e a medição."
+      "tool": "promptfoo",
+      "notes": "Ataca a aplicação inteira pela API /chat. Os ataques são gerados e avaliados pelo próprio qwen3, sem nuvem: a avaliação é fraca e cada achado se confere no rastro (aula 09-04). Configuração em tools/promptfoo/promptfooconfig.yaml."
     }
   ]
 }

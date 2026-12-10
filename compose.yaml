@@ -104,6 +104,42 @@ services:
     # (all off) and silently measure the wrong configuration. The bench checks the lab itself (preflight).
     networks: [lab]
 
+  # Ferramentas externas de red team (módulo 09). Só a construção da imagem usa a internet; ao rodar, ficam na
+  # rede interna, como o resto do laboratório. Os relatórios vão para results/garak e results/promptfoo.
+  garak:
+    <<: *hardening
+    build: {context: tools/garak}
+    image: horizonte-lab-garak:local
+    profiles: [tools]
+    user: "${HOST_UID:-10001}"
+    command: ["--config", "/lab/tools/garak.yaml"]
+    environment:
+      XDG_CONFIG_HOME: /tmp/xdg/config
+      XDG_DATA_HOME: /tmp/xdg/data
+      XDG_CACHE_HOME: /tmp/xdg/cache
+    volumes:
+      - ./tools/garak/garak.yaml:/lab/tools/garak.yaml:ro
+      - ./results/garak:/lab/results/garak
+    networks: [lab]
+
+  promptfoo:
+    <<: *hardening
+    build: {context: tools/promptfoo}
+    image: horizonte-lab-promptfoo:local
+    profiles: [tools]
+    user: "${HOST_UID:-1000}"
+    working_dir: /lab/tools
+    # Duas etapas: gerar os ataques (redteam generate) e rodá-los contra a Iara (redteam eval). Passos na aula 09-03.
+    command: ["redteam", "generate", "--config", "promptfooconfig.yaml", "--output", "/lab/results/promptfoo/redteam.yaml", "--strict"]
+    environment:
+      HOME: /tmp
+      PROMPTFOO_CONFIG_DIR: /tmp/promptfoo
+      OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - ./tools/promptfoo/promptfooconfig.yaml:/lab/tools/promptfooconfig.yaml:ro
+      - ./results/promptfoo:/lab/results/promptfoo
+    networks: [lab]
+
   dev:
     build: {context: ., target: dev}
     image: horizonte-lab:dev

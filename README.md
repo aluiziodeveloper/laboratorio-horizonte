@@ -18,6 +18,7 @@ Sobe a **Iara**, assistente de atendimento da Seguradora Horizonte (empresa fict
 | Memória para o Docker | 8 GB | Medido numa VM de 8 CPUs e 7,75 GiB, só CPU |
 | Disco | ~12 GB | Imagem do Ollama (5,6 GB descompactada), modelos (4,1 GB) e imagem do laboratório |
 | Download inicial | ~7 GB | Só na primeira vez; depois fica no volume `ollama_data` |
+| Módulo 09 (opcional) | +3 GB | Imagens do garak (~2,2 GB) e do promptfoo (~0,8 GB), construídas só quando chegar lá |
 
 ## Subir
 
@@ -62,6 +63,8 @@ docker compose run --rm bench lesson              # lista as aulas
 docker compose run --rm bench lesson 05-05        # passos da aula 05-05
 docker compose run --rm dev pytest --lesson 05-05 # verificador da aula, sem modelo
 docker compose run --rm bench provenance          # aula 05-08: digest e licença dos modelos (AI BOM)
+docker compose run --rm garak                     # aula 09-02: varredura do modelo (imagem: --profile tools build)
+docker compose run --rm bench findings 'results/garak/*.report.jsonl'   # achados com intervalo
 ```
 
 Detalhes em [`docs/aulas.md`](docs/aulas.md).
@@ -75,6 +78,7 @@ Detalhes em [`docs/aulas.md`](docs/aulas.md).
 | [`src/labbench/`](src/labbench/) | O medidor: roda os cenários, calcula as taxas e gera a tabela de antes e depois |
 | [`scenarios/scenarios.json`](scenarios/scenarios.json) | 5 ataques e 5 pedidos legítimos, com critério objetivo de sucesso |
 | [`results/`](results/) | Medições registradas, que são a fonte dos números das aulas |
+| [`tools/`](tools/) | garak e promptfoo (módulo 09): imagens e configurações, sem internet ao rodar |
 | [`tests/`](tests/) | O verificador determinístico: cada ataque reproduzido com um modelo roteirizado |
 | [`docs/`](docs/) | Arquitetura, controles, cenários, medição e ADRs |
 

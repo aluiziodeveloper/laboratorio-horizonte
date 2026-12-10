@@ -12,3 +12,9 @@ coverage.xml
 htmlcov/
 .DS_Store
 .env
+
+# Relatórios das ferramentas de red team (módulo 09): grandes e refeitos a cada execução.
+results/garak/*
+!results/garak/.gitkeep
+results/promptfoo/*
+!results/promptfoo/.gitkeep

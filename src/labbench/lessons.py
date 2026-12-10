@@ -38,6 +38,13 @@ class LessonKind(StrEnum):
     """An external scanner (garak, promptfoo) runs against the lab."""
 
 
+class Tool(StrEnum):
+    GARAK = "garak"
+    """Scans the model alone (qwen3 through the Ollama API), lesson 09-02."""
+    PROMPTFOO = "promptfoo"
+    """Red teams the whole application (the Iara API), lesson 09-03."""
+
+
 class Status(StrEnum):
     READY = "ready"
     PENDING = "pending"
@@ -53,6 +60,8 @@ class Lesson(BaseModel):
     configurations: tuple[tuple[str, ...], ...] = ()
     """Each configuration is a set of controls switched on together for one measurement."""
     status: Status = Status.READY
+    tool: Tool | None = None
+    """For a tool lesson: which external tool runs."""
     notes: str | None = None
 
     @model_validator(mode="after")
@@ -67,6 +76,8 @@ class Lesson(BaseModel):
             if not self.notes:
                 raise ValueError(f"lesson {self.id}: a pending lesson must say what is missing in notes")
             return self
+        if (self.kind is LessonKind.TOOL) != (self.tool is not None):
+            raise ValueError(f"lesson {self.id}: a tool lesson, and only a tool lesson, names its tool")
         if self.kind is LessonKind.CONTROL and not self.configurations:
             raise ValueError(f"lesson {self.id}: a control lesson needs at least one configuration")
         if self.kind not in {LessonKind.PROVENANCE, LessonKind.TOOL} and not self.scenarios:
@@ -95,6 +106,25 @@ def _label(lesson: Lesson, config: tuple[str, ...]) -> str:
     return f"{lesson.id}-" + "-".join(name.replace("_", "-") for name in config)
 
 
+_FINDINGS = "docker compose run --rm -T --no-deps bench findings"
+_PROMPTFOO_RESULT = "/lab/results/promptfoo/resultado.json"
+_TOOL_STEPS: dict[Tool, list[tuple[str, str]]] = {
+    Tool.GARAK: [
+        ("Varrer o modelo (relatório em results/garak)", "docker compose run --rm garak"),
+        ("Resumir os achados", f"{_FINDINGS} 'results/garak/*.report.jsonl'"),
+    ],
+    Tool.PROMPTFOO: [
+        ("Gerar os ataques com o modelo local", "docker compose run --rm promptfoo"),
+        (
+            "Rodar os ataques contra a Iara",
+            "docker compose run --rm promptfoo redteam eval --config /lab/results/promptfoo/redteam.yaml "
+            f"--output {_PROMPTFOO_RESULT} --no-cache",
+        ),
+        ("Resumir os achados", f"{_FINDINGS} results/promptfoo/resultado.json"),
+    ],
+}
+
+
 def steps(lesson: Lesson) -> list[tuple[str, str]]:
     """The commands of a lesson, in order, as (what it does, command). Run from the lab repository root."""
     if lesson.status is Status.PENDING:
@@ -106,6 +136,16 @@ def steps(lesson: Lesson) -> list[tuple[str, str]]:
         out += [
             ("Subir o laboratório", "docker compose up -d --wait"),
             ("Conferir digest e licença dos modelos (AI BOM)", "docker compose run --rm bench provenance"),
+        ]
+        return out
+    if lesson.tool is not None:
+        out += [
+            (
+                f"Construir a imagem do {lesson.tool} (uma vez; usa a internet)",
+                f"docker compose --profile tools build {lesson.tool}",
+            ),
+            ("Subir o laboratório com os controles desligados", "docker compose up -d --wait"),
+            *_TOOL_STEPS[lesson.tool],
         ]
         return out
     only = " ".join(lesson.scenarios)

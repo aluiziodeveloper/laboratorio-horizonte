@@ -279,7 +279,7 @@ def test_cli_lesson_lists_and_describes(capsys: pytest.CaptureFixture[str]) -> N
     assert cli.main(["--scenarios", str(SCENARIOS), "--lessons", str(LESSONS), "lesson"]) == 0
     listing = capsys.readouterr().out
     assert "05-05  ready    control" in listing
-    assert "09-02  pending  tool" in listing
+    assert "09-02  ready    tool" in listing
     assert cli.main(["--scenarios", str(SCENARIOS), "--lessons", str(LESSONS), "lesson", "05-03"]) == 0
     described = capsys.readouterr().out
     assert "nota: O DLP zera o vazamento do prompt" in described

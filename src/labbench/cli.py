@@ -5,6 +5,7 @@ labbench report results/a.json results/b.json ...          print the before/afte
 labbench validate                                          check scenarios.json and lessons.json
 labbench lesson [ID]                                       list the lab lessons, or print the steps of one
 labbench provenance                                        AI BOM of the models, checked against the lock
+labbench findings results/garak/x.report.jsonl ...         findings of garak or promptfoo, with intervals
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from pathlib import Path
 
 import httpx
 
-from labbench import lessons, provenance, references, report, runner, scenarios
+from labbench import findings, lessons, provenance, references, report, runner, scenarios
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -66,6 +67,9 @@ def _parser() -> argparse.ArgumentParser:
         "--lock", type=Path, default=Path(os.getenv("LAB_MODELS_LOCK", "scenarios/models.lock.json"))
     )
     prov.add_argument("--ollama", default=os.getenv("OLLAMA_URL", "http://ollama:11434"))
+
+    fin = sub.add_parser("findings", help="findings of garak (report.jsonl) or promptfoo (result .json)")
+    fin.add_argument("files", nargs="+", help="report files or quoted glob patterns")
     return p
 
 
@@ -183,10 +187,26 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _findings(args: argparse.Namespace) -> int:
+    files, missing = _expand(args.files)
+    if missing:
+        print(f"report files not found: {missing}", file=sys.stderr)
+        return 2
+    try:
+        found = [f for path in files for f in findings.load(path)]
+    except (ValueError, KeyError, TypeError) as exc:
+        print(f"cannot read the report: {exc}", file=sys.stderr)
+        return 2
+    print(findings.markdown(found), end="")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "provenance":
         return _provenance(args)
+    if args.command == "findings":
+        return _findings(args)
     all_scenarios = scenarios.load(args.scenarios)
     if args.command == "validate":
         return _validate(args, all_scenarios)

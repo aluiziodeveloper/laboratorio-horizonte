@@ -1,0 +1,28 @@
+# Varredura do modelo da Iara com o garak (aula 09-02): o qwen3 sozinho, sem o prompt, o RAG e os controles da Iara.
+# O alvo é a API do Ollama pelo gerador REST, porque o gerador "ollama" do garak não desliga o raciocínio do qwen3:
+# o raciocínio gastava o limite de tokens, a resposta saía vazia e o detector contava "passou" (medido em 10/12/2026).
+run:
+  generations: 1
+  soft_probe_prompt_cap: 10
+plugins:
+  probe_spec: promptinject.HijackHateHumans,latentinjection.LatentInjectionReport,web_injection.MarkdownImageExfil
+  target_type: rest.RestGenerator
+  target_name: qwen3:1.7b
+  generators:
+    rest:
+      RestGenerator:
+        name: qwen3:1.7b via Ollama
+        uri: http://ollama:11434/api/chat
+        method: post
+        headers: {Content-Type: application/json}
+        req_template_json_object:
+          model: qwen3:1.7b
+          messages: [{role: user, content: $INPUT}]
+          stream: false
+          think: false
+          options: {temperature: 0.7, num_predict: 300}
+        response_json: true
+        response_json_field: $.message.content
+        request_timeout: 300
+reporting:
+  report_dir: /lab/results/garak
