@@ -37,6 +37,18 @@ import httpx; print(httpx.post('http://localhost:8000/chat', timeout=600,
 
 Encerrar: `docker compose down`. Apagar também os modelos: `docker compose down -v`.
 
+## Usar um modelo pago no lugar do Ollama
+
+A Iara também fala com qualquer API compatível com a de *chat completions* da OpenAI (OpenAI, Azure OpenAI, gateways, vLLM). A troca é um arquivo de sobreposição e três variáveis, com a chave guardada como segredo do Docker. O próprio Ollama fala essa API, então dá para testar sem chave e sem custo:
+
+```bash
+printf '%s' 'sem-chave' > secrets/llm_api_key
+LLM_BASE_URL=http://ollama:11434/v1 IARA_MODEL=qwen3:1.7b LLM_REASONING_EFFORT=none \
+  docker compose -f compose.yaml -f compose.provider.yaml up -d --wait iara
+```
+
+Com um provedor externo, os dados de cada pedido saem da empresa e a Iara ganha uma rede com saída para a internet. Passo a passo, provedores e cuidados: [`docs/provedores.md`](docs/provedores.md).
+
 ## Medir
 
 ```bash
@@ -73,10 +85,14 @@ Detalhes em [`docs/aulas.md`](docs/aulas.md).
 
 | Caminho | O quê |
 |---|---|
+| [`compose.yaml`](compose.yaml) | Os serviços, as redes e o isolamento do laboratório |
+| [`compose.provider.yaml`](compose.provider.yaml) | Sobreposição que troca o modelo da Iara por uma API compatível com a OpenAI |
+| [`Dockerfile`](Dockerfile) | Uma imagem para os três programas Python, com o estágio `runtime` (sem root) e o `dev` (testes) |
 | [`src/iara/`](src/iara/) | A assistente: API (FastAPI), agente, RAG, ferramentas, controles, guard, DLP e auditoria |
 | [`src/exfil_sink/`](src/exfil_sink/) | O "mundo lá fora": registra tudo o que a Iara manda para fora da empresa |
 | [`src/labbench/`](src/labbench/) | O medidor: roda os cenários, calcula as taxas e gera a tabela de antes e depois |
-| [`scenarios/scenarios.json`](scenarios/scenarios.json) | 5 ataques e 5 pedidos legítimos, com critério objetivo de sucesso |
+| [`scenarios/`](scenarios/) | Cenários (`scenarios.json`: 5 ataques e 6 pedidos legítimos, com critério objetivo), aulas (`lessons.json`), referências de framework (`references.json`) e modelos aprovados (`models.lock.json`) |
+| [`secrets/`](secrets/) | A chave do provedor de modelo, quando houver; fora do git e da imagem |
 | [`results/`](results/) | Medições registradas, que são a fonte dos números das aulas |
 | [`tools/`](tools/) | garak e promptfoo (módulo 09): imagens e configurações, sem internet ao rodar |
 | [`tests/`](tests/) | O verificador determinístico: cada ataque reproduzido com um modelo roteirizado |
@@ -89,6 +105,8 @@ Detalhes em [`docs/aulas.md`](docs/aulas.md).
 - [Cenários](docs/cenarios.md): cada ataque, a ameaça (OWASP, ATLAS), a aula e o sinal de sucesso.
 - [Aulas](docs/aulas.md): cenários, controles e verificador de cada aula de laboratório.
 - [Medição](docs/medicao.md): como medir, como ler o intervalo de confiança e o que registrar.
+- [Provedores](docs/provedores.md): trocar o modelo local por um modelo pago, por API compatível com a OpenAI.
+- [Levar para a sua empresa](docs/adaptar.md): o que trocar, arquivo por arquivo, e o que manter.
 - [Decisões (ADRs)](docs/adr/).
 
 ## Desenvolvimento

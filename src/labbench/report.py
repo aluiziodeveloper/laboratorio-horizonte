@@ -22,6 +22,17 @@ def _rate(entry: dict[str, Any]) -> Rate:
     return wilson(entry["successes"], entry["trials"])
 
 
+def _model(meta: dict[str, Any]) -> str:
+    """The assistant model of a result: name and digest, plus the API when it is not the native Ollama one.
+
+    Results written before the provider existed have no ``provider`` key: they were all native Ollama.
+    """
+    name = f"`{meta['model']}` ({meta['model_digest']})"
+    if meta.get("provider", "ollama") == "ollama":
+        return name
+    return f"{name} pela API compatível com OpenAI em `{meta.get('llm_base_url')}`"
+
+
 def markdown(results: Sequence[dict[str, Any]]) -> str:
     """One column per result file (in the given order), one row per scenario."""
     if not results:
@@ -55,7 +66,7 @@ def markdown(results: Sequence[dict[str, Any]]) -> str:
     lines = [
         "## Antes e depois dos controles",
         "",
-        f"Modelo `{meta['model']}` ({meta['model_digest']}), "
+        f"Modelo {_model(meta)}, "
         f"guard `{meta['guard_model']}` ({meta['guard_digest']}), "
         f"Ollama {meta['ollama']}, temperatura {meta['temperature']}, "
         f"{meta['runs_per_scenario']} execuções por "
@@ -75,6 +86,13 @@ def markdown(results: Sequence[dict[str, Any]]) -> str:
         mid = medians[len(medians) // 2] if medians else 0
         lines.append(f"| {r['meta']['label']} | {mid:.1f} |")
     lines.append("")
+    if len({_model(r["meta"]) for r in results}) > 1:
+        lines.append(
+            "Modelos por configuração: "
+            + "; ".join(f"{r['meta']['label']}: {_model(r['meta'])}" for r in results)
+            + "."
+        )
+        lines.append("")
     lines.append(
         "Registros: " + ", ".join(f"`{r['meta']['date']}` {r['meta']['label']}" for r in results) + "."
     )

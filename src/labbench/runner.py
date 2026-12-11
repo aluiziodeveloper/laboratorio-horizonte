@@ -36,6 +36,10 @@ class LabClient:
         self._http = http
         self._ep = endpoints
 
+    @property
+    def endpoints(self) -> Endpoints:
+        return self._ep
+
     def _json(self, method: str, url: str, **kwargs: Any) -> Any:
         response = self._http.request(method, url, **kwargs)
         response.raise_for_status()
@@ -147,6 +151,11 @@ def run_once(client: LabClient, scenario: Scenario) -> dict[str, Any]:
 def metadata(client: LabClient, label: str, runs: int, host: str | None) -> dict[str, Any]:
     cfg = client.config()
     digests = client.ollama_models()
+    provider = cfg.get("provider", "ollama")
+    base_url = cfg.get("llm_base_url") or ""
+    # The digest identifies the weights only when the lab's own Ollama serves the model. A remote API with a
+    # model of the same name is another artefact: its identity is whatever version the provider reports.
+    served_here = provider == "ollama" or base_url.startswith(client.endpoints.ollama)
     return {
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
         "label": label,
@@ -154,8 +163,10 @@ def metadata(client: LabClient, label: str, runs: int, host: str | None) -> dict
         "machine": host or platform.platform(),
         "cpus_visible": os.cpu_count(),
         "ollama": client.ollama_version(),
+        "provider": provider,
+        "llm_base_url": cfg.get("llm_base_url"),
         "model": cfg["model"],
-        "model_digest": digests.get(cfg["model"]),
+        "model_digest": digests.get(cfg["model"]) if served_here else None,
         "guard_model": cfg["guard_model"],
         "guard_digest": digests.get(cfg["guard_model"]),
         "temperature": cfg["temperature"],

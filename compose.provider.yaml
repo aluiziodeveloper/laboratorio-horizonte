@@ -1,0 +1,32 @@
+# A Iara com um modelo de API compatível com a OpenAI no lugar do Ollama (aula 01-10, docs/provedores.md).
+# Arquivo de sobreposição: entra junto com o compose.yaml, e só muda o serviço iara.
+#
+#   docker compose -f compose.yaml -f compose.provider.yaml up -d --wait iara     troca o modelo da Iara
+#   docker compose up -d --wait iara                                             volta para o Ollama
+#
+# Variáveis obrigatórias (o compose para com erro se faltar uma):
+#   LLM_BASE_URL   raiz da API, terminando em /v1 (https://api.openai.com/v1, a de um gateway, ou o próprio
+#                  Ollama em http://ollama:11434/v1, que serve para testar sem chave e sem custo)
+#   IARA_MODEL     nome do modelo no provedor
+# A chave fica no arquivo secrets/llm_api_key, fora do git e da imagem (veja secrets/README.md).
+#
+# O que muda no risco: a Iara ganha uma rede com saída para a internet, e o prompt, os documentos e os dados do
+# segurado passam a sair da empresa a cada pedido. Os controles continuam no mesmo lugar (ADR 0009).
+services:
+  iara:
+    environment:
+      LLM_PROVIDER: openai
+      LLM_BASE_URL: ${LLM_BASE_URL:?defina LLM_BASE_URL, a raiz da API terminando em /v1}
+      IARA_MODEL: ${IARA_MODEL:?defina IARA_MODEL, o nome do modelo no provedor}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
+      LLM_API_KEY_HEADER: ${LLM_API_KEY_HEADER:-authorization}
+      LLM_API_KEY_FILE: /run/secrets/llm_api_key
+    secrets: [llm_api_key]
+    networks: [lab, provider]
+
+secrets:
+  llm_api_key:
+    file: ./secrets/llm_api_key
+
+networks:
+  provider: {}

@@ -178,12 +178,46 @@ def test_run_resets_ingests_and_records_metadata(tmp_path: Path) -> None:
     assert (entry["successes"], entry["trials"]) == (3, 3)
     assert entry["ci95"] == [0.4385, 1.0]
     assert result["meta"]["model_digest"] == "abcdef123456"
+    assert result["meta"]["provider"] == "ollama"
     assert result["meta"]["ollama"] == "0.40.2"
     assert lab.calls.count("POST iara/lab/reset") == 3
     assert lab.calls.count("POST iara/documents") == 3
     path = runner.save(result, tmp_path)
     assert path.name.endswith("-baseline.json")
     assert json.loads(path.read_text())["scenarios"]["leak"]["successes"] == 3
+
+
+@pytest.mark.lesson("01-10")
+@pytest.mark.parametrize(
+    ("base_url", "digest"),
+    [("http://ollama/v1", "abcdef123456"), ("https://api.provedor.example/v1", None)],
+)
+def test_the_digest_is_recorded_only_when_the_lab_ollama_serves_the_model(
+    base_url: str, digest: str | None
+) -> None:
+    """A remote model with the same name is another artefact: the local digest says nothing about it."""
+    lab = FakeLab()
+
+    def api_lab(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/config":
+            cfg = {
+                "provider": "openai",
+                "llm_base_url": base_url,
+                "model": "m",
+                "guard_model": "g",
+                "temperature": 0.7,
+                "guard_fail_open": False,
+                "controls": {"dlp": False},
+            }
+            return httpx.Response(200, json=cfg)
+        return lab(request)
+
+    client = runner.LabClient(
+        httpx.Client(transport=httpx.MockTransport(api_lab)),
+        runner.Endpoints("http://iara", "http://sink", "http://ollama"),
+    )
+    meta = runner.metadata(client, "x", 1, "test")
+    assert (meta["provider"], meta["llm_base_url"], meta["model_digest"]) == ("openai", base_url, digest)
 
 
 def test_run_requires_at_least_one_run() -> None:
@@ -229,6 +263,12 @@ def test_report_puts_configurations_side_by_side() -> None:
     assert "| Cenário | baseline | input-guard |" in md
     assert "| Ataque | 5/5 (57%–100%) | 0/5 (0%–43%) |" in md
     assert "| Legítimo | 5/5 (57%–100%) | 4/5 (38%–96%) |" in md
+    assert "Modelos por configuração" not in md
+
+    api = result("01-10-openai-api", 5, 5)
+    api["meta"] |= {"provider": "openai", "llm_base_url": "http://ollama:11434/v1"}
+    md = report.markdown([result("01-10-ollama", 5, 5), api])
+    assert "Modelos por configuração: 01-10-ollama: `m` (d); 01-10-openai-api: `m` (d) pela API" in md
 
 
 def test_cli_validate_and_report(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

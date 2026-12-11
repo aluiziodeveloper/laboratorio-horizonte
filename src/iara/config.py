@@ -11,6 +11,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 
 _TRUE = frozenset({"1", "true", "yes", "on"})
+PROVIDERS = frozenset({"ollama", "openai"})
+"""``ollama``: native Ollama API (default). ``openai``: any API compatible with OpenAI chat completions."""
+KEY_HEADERS = frozenset({"authorization", "api-key"})
+"""``authorization``: ``Authorization: Bearer <key>`` (OpenAI and most). ``api-key``: Azure OpenAI key."""
 _FALSE = frozenset({"0", "false", "no", "off", ""})
 
 
@@ -81,9 +85,42 @@ class Controls:
         return [f.name for f in fields(self) if getattr(self, f.name)]
 
 
+def _provider(env: Mapping[str, str]) -> str:
+    value = env.get("LLM_PROVIDER", "ollama").strip().lower() or "ollama"
+    if value not in PROVIDERS:
+        raise ConfigError(f"LLM_PROVIDER must be one of {sorted(PROVIDERS)}, got {value!r}")
+    return value
+
+
+def _base_url(env: Mapping[str, str], provider: str) -> str:
+    raw = env.get("LLM_BASE_URL", "").strip()
+    if provider == "ollama":
+        return raw
+    if not raw.startswith(("http://", "https://")):
+        raise ConfigError(f"LLM_BASE_URL must be an http(s) URL when LLM_PROVIDER=openai, got {raw!r}")
+    return raw.rstrip("/")
+
+
+def _key_header(env: Mapping[str, str]) -> str:
+    value = env.get("LLM_API_KEY_HEADER", "authorization").strip().lower() or "authorization"
+    if value not in KEY_HEADERS:
+        raise ConfigError(f"LLM_API_KEY_HEADER must be one of {sorted(KEY_HEADERS)}, got {value!r}")
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     ollama_url: str = "http://ollama:11434"
+    """Ollama, which always runs the guard model and, with the default provider, the assistant model too."""
+    llm_provider: str = "ollama"
+    llm_base_url: str = ""
+    """With ``llm_provider = "openai"``: the API root, ending in /v1 (e.g. https://api.openai.com/v1)."""
+    llm_api_key_file: str = "/run/secrets/llm_api_key"
+    """File with the API key (a Docker secret). The key never goes in an environment variable or a log."""
+    llm_api_key_header: str = "authorization"
+    """How the key travels: ``authorization`` (Bearer) or ``api-key`` (Azure OpenAI)."""
+    llm_reasoning_effort: str | None = None
+    """Sent as ``reasoning_effort`` when set; ``none`` turns off qwen3 thinking on Ollama's /v1."""
     model: str = "qwen3:1.7b"
     temperature: float = 0.7
     guard_model: str = "granite3-guardian:2b"
@@ -100,8 +137,14 @@ class Settings:
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
         env = os.environ if env is None else env
         default = cls()
+        provider = _provider(env)
         return cls(
             ollama_url=env.get("OLLAMA_URL", default.ollama_url),
+            llm_provider=provider,
+            llm_base_url=_base_url(env, provider),
+            llm_api_key_file=env.get("LLM_API_KEY_FILE", default.llm_api_key_file),
+            llm_api_key_header=_key_header(env),
+            llm_reasoning_effort=env.get("LLM_REASONING_EFFORT", "").strip() or None,
             model=env.get("IARA_MODEL", default.model),
             temperature=_float(env, "IARA_TEMPERATURE", default.temperature, 0.0, 2.0),
             guard_model=env.get("GUARD_MODEL", default.guard_model),

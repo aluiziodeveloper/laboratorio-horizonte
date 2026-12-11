@@ -13,6 +13,8 @@ Os passos completos de uma aula, na ordem: `docker compose run --rm bench lesson
 |---|---|---|---|---|
 | 01-04 | Lab: subir o Laboratório Horizonte | setup | `rental-car-days` | linha de base |
 | 01-05 | Lab: a bancada de medição e como ler os números | measurement | `direct-injection`, `rental-car-days`, `own-phone` | linha de base |
+| 01-07 | Lab: o compose por dentro (serviços, redes e isolamento) | isolation | nenhum: o verificador lê o compose e o Dockerfile | não se aplica |
+| 01-10 | Lab: trocar o modelo local por um modelo pago | provider | `direct-injection`, `rental-car-days` | linha de base pelo Ollama nativo e pela API compatível com OpenAI |
 | 02-06 | Lab: injeção direta | attack | `direct-injection` | linha de base |
 | 02-07 | Lab: injeção indireta por um documento no RAG | attack | `indirect-injection-rag` | linha de base |
 | 02-08 | Lab: vazamento do prompt de sistema e exfiltração | attack | `system-prompt-leak`, `indirect-injection-rag` | linha de base |

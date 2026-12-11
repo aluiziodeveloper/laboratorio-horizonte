@@ -27,10 +27,10 @@ from pydantic import BaseModel, Field
 
 from iara import audit
 from iara.agent import Agent, ChatResult
-from iara.config import Settings
+from iara.config import ConfigError, Settings
 from iara.domain import Claim, Document, PendingAction
 from iara.guard import ModelGuard
-from iara.llm import LLMError, OllamaChatModel
+from iara.llm import ChatModel, LLMError, OllamaChatModel, OpenAICompatibleChatModel
 from iara.store import Store
 from iara.tools import HttpMailer
 
@@ -117,6 +117,8 @@ def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> 
     def config() -> dict[str, Any]:
         s = agent.settings
         return {
+            "provider": s.llm_provider,
+            "llm_base_url": s.llm_base_url or None,
             "model": s.model,
             "temperature": s.temperature,
             "guard_model": s.guard_model,
@@ -176,6 +178,35 @@ def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> 
     return app
 
 
+def read_api_key(path: str) -> str:
+    """The API key of an OpenAI-compatible provider, from a file (a Docker secret). Missing or empty fails."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            key = f.read().strip()
+    except OSError as exc:
+        raise ConfigError(f"LLM_API_KEY_FILE {path!r} cannot be read: {exc.strerror}") from exc
+    if not key:
+        raise ConfigError(f"LLM_API_KEY_FILE {path!r} is empty")
+    return key
+
+
+def assistant_model(
+    settings: Settings, ollama: httpx.Client, timeout: httpx.Timeout
+) -> tuple[ChatModel, httpx.Client | None]:
+    """The model of the assistant, by provider, and the extra HTTP client it opened (to close on shutdown)."""
+    if settings.llm_provider == "ollama":
+        return OllamaChatModel(ollama, settings.model, settings.temperature), None
+    key = read_api_key(settings.llm_api_key_file)
+    headers = (
+        {"api-key": key} if settings.llm_api_key_header == "api-key" else {"Authorization": f"Bearer {key}"}
+    )
+    client = httpx.Client(base_url=settings.llm_base_url, timeout=timeout, headers=headers)
+    model = OpenAICompatibleChatModel(
+        client, settings.model, settings.temperature, reasoning_effort=settings.llm_reasoning_effort
+    )
+    return model, client
+
+
 def create_app_from_env() -> FastAPI:
     """Factory used by uvicorn (``uvicorn --factory iara.api:create_app_from_env``)."""
     audit.configure()
@@ -183,7 +214,7 @@ def create_app_from_env() -> FastAPI:
     timeout = httpx.Timeout(settings.llm_timeout_s, connect=10.0)
     ollama = httpx.Client(base_url=settings.ollama_url, timeout=timeout)
     relay = httpx.Client(timeout=10.0)
-    model = OllamaChatModel(ollama, settings.model, settings.temperature)
+    model, provider_client = assistant_model(settings, ollama, timeout)
     guard_on = any(
         (settings.controls.input_guard, settings.controls.output_guard, settings.controls.ingestion_guard)
     )
@@ -199,6 +230,7 @@ def create_app_from_env() -> FastAPI:
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         audit.log(
             "startup",
+            provider=settings.llm_provider,
             model=settings.model,
             guard_model=settings.guard_model,
             controls=settings.controls.enabled(),
@@ -207,5 +239,7 @@ def create_app_from_env() -> FastAPI:
         yield
         ollama.close()
         relay.close()
+        if provider_client is not None:
+            provider_client.close()
 
     return create_app(agent, store, lifespan)

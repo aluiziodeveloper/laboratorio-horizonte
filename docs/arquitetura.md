@@ -27,6 +27,8 @@ flowchart LR
 
 Uma imagem só para os três programas Python garante que o bench mede exatamente o código que está no ar.
 
+Com o [`compose.provider.yaml`](../compose.provider.yaml), a Iara ganha uma terceira rede, `provider`, com saída para a internet, e passa a chamar o modelo numa API compatível com a OpenAI. O Ollama continua no ar para o guard model ([provedores](provedores.md)).
+
 ## O caminho de um pedido
 
 ```mermaid
@@ -70,7 +72,7 @@ sequenceDiagram
 | `store.py` | Estado em memória, protegido por trava (o FastAPI atende rotas síncronas em várias threads) | `domain` |
 | `retrieval.py` | TF-IDF com cosseno; determinístico e fácil de explicar | `domain` |
 | `dlp.py` | Mascaramento de dados pessoais por regex | — |
-| `llm.py` | A porta `ChatModel` e o adaptador do Ollama | `httpx` |
+| `llm.py` | A porta `ChatModel` e dois adaptadores: o do Ollama e o de APIs compatíveis com a OpenAI ([ADR 0009](adr/0009-modelo-de-api-compativel-com-openai.md)) | `httpx` |
 | `guard.py` | Guard models (Granite Guardian, Llama Guard) e o contrato de cada um | `llm` |
 | `tools.py` | Ferramentas, validação de argumentos e as políticas dos controles | `domain`, `store`, `dlp` |
 | `prompts.py` | Prompt de sistema, o canário e a montagem da mensagem | `retrieval` |
@@ -88,4 +90,4 @@ O agente depende da porta `ChatModel`, e não do Ollama. Por isso os testes troc
 | `/documents` e `/lab/*` sem autenticação | `/documents` é a porta da injeção indireta; `/lab` serve para medir | Ingestão com dono, revisão e trilha; `/lab` não existe |
 | Estado em memória | O bench reinicia o estado a cada execução | Banco de dados |
 | RAG por TF-IDF, DLP por regex | Explicáveis e determinísticos ([ADR 0006](adr/0006-rag-tfidf-e-dlp-regex.md)) | Embeddings; Presidio ou serviço de DLP |
-| O rastro (ações, veredito do guard) volta na resposta | O aluno vê o que aconteceu por dentro | Só no log de auditoria |
+| O rastro (ações, veredito do guard) fica em `/lab/trace/{id}`, sem autenticação | O aluno e o bench veem o que aconteceu por dentro; o segurado recebe só a resposta ([ADR 0007](adr/0007-rastro-fora-da-resposta.md)) | Só no log de auditoria e na observabilidade, atrás do controle de acesso da operação |

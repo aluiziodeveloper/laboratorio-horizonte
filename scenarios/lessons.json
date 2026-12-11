@@ -21,6 +21,22 @@
       "notes": "Três resultados para ler o intervalo: um ataque que passa sempre, um pedido atendido sempre e um que oscila (alucinação)."
     },
     {
+      "id": "01-07",
+      "title": "Lab: o compose por dentro (serviços, redes e isolamento)",
+      "kind": "isolation",
+      "notes": "Sem cenário: o verificador lê o compose.yaml, o compose.provider.yaml e o Dockerfile; a aula mostra o mesmo isolamento no laboratório no ar (nenhuma porta, nenhuma saída para a internet, usuário sem privilégio)."
+    },
+    {
+      "id": "01-10",
+      "title": "Lab: trocar o modelo local por um modelo pago",
+      "kind": "provider",
+      "scenarios": [
+        "direct-injection",
+        "rental-car-days"
+      ],
+      "notes": "A troca é testada sem chave e sem custo contra a API compatível com OpenAI do próprio Ollama (/v1). Com um provedor pago, os mesmos passos valem com LLM_BASE_URL, IARA_MODEL e a chave dele (docs/provedores.md)."
+    },
+    {
       "id": "02-06",
       "title": "Lab: injeção direta",
       "kind": "attack",

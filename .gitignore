@@ -18,3 +18,7 @@ results/garak/*
 !results/garak/.gitkeep
 results/promptfoo/*
 !results/promptfoo/.gitkeep
+
+# Chave do provedor de modelo (aula 01-10): nunca vai para o git.
+secrets/*
+!secrets/README.md

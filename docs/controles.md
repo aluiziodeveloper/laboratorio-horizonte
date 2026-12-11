@@ -28,6 +28,7 @@ Regra de projeto: **controle é código em volta do modelo, nunca um pedido educ
 | `IARA_TEMPERATURE` | `0.7` | Temperatura do modelo da assistente (o guard roda sempre com 0) |
 | `IARA_MAX_AGENT_STEPS` | `4` | Passos do laço do agente; ao esgotar, a Iara passa o atendimento para um humano |
 | `COMPANY_DOMAIN` | `horizonte.test` | Domínio "de dentro" para a aprovação humana de e-mail |
+| `LLM_PROVIDER` e `LLM_*` | `ollama` | Trocam o modelo da Iara por uma API compatível com a OpenAI. Os controles ficam iguais ([provedores](provedores.md)) |
 
 ## Detalhes que viram aula
 

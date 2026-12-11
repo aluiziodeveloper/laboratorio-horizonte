@@ -10,5 +10,6 @@
 | [0006](0006-rag-tfidf-e-dlp-regex.md) | RAG por TF-IDF e DLP por regex no laboratório | Aceita; revisar o DLP |
 | [0007](0007-rastro-fora-da-resposta.md) | O rastro do pedido fica em `/lab/trace`, fora da resposta ao segurado | Aceita |
 | [0008](0008-ferramentas-de-red-team-offline.md) | garak e promptfoo rodam no laboratório, sem internet e com o modelo local | Aceita |
+| [0009](0009-modelo-de-api-compativel-com-openai.md) | Modelo de API compatível com a OpenAI como alternativa ao Ollama | Aceita |
 
 Formato: contexto, decisão, consequências. Uma ADR aceita não é editada; uma mudança vira ADR nova que a substitui.

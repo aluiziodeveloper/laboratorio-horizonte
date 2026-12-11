@@ -36,6 +36,10 @@ class LessonKind(StrEnum):
     """The models in use are the ones the lock file names, with an allowed licence."""
     TOOL = "tool"
     """An external scanner (garak, promptfoo) runs against the lab."""
+    ISOLATION = "isolation"
+    """The isolation the compose file declares holds: no published port, no way out, no root."""
+    PROVIDER = "provider"
+    """The assistant runs on an OpenAI-compatible API instead of native Ollama; measure the baseline again."""
 
 
 class Tool(StrEnum):
@@ -80,7 +84,10 @@ class Lesson(BaseModel):
             raise ValueError(f"lesson {self.id}: a tool lesson, and only a tool lesson, names its tool")
         if self.kind is LessonKind.CONTROL and not self.configurations:
             raise ValueError(f"lesson {self.id}: a control lesson needs at least one configuration")
-        if self.kind not in {LessonKind.PROVENANCE, LessonKind.TOOL} and not self.scenarios:
+        if (
+            self.kind not in {LessonKind.PROVENANCE, LessonKind.TOOL, LessonKind.ISOLATION}
+            and not self.scenarios
+        ):
             raise ValueError(f"lesson {self.id}: needs at least one scenario")
         return self
 
@@ -136,6 +143,52 @@ def steps(lesson: Lesson) -> list[tuple[str, str]]:
         out += [
             ("Subir o laboratório", "docker compose up -d --wait"),
             ("Conferir digest e licença dos modelos (AI BOM)", "docker compose run --rm bench provenance"),
+        ]
+        return out
+    if lesson.kind is LessonKind.ISOLATION:
+        out += [
+            ("Subir o laboratório", "docker compose up -d --wait"),
+            ("Ver a configuração final, com as variáveis resolvidas", "docker compose config"),
+            (
+                "Ver as portas publicadas (nenhuma)",
+                "docker compose ps --format 'table {{.Service}}\\t{{.Ports}}'",
+            ),
+            (
+                "Tentar sair para a internet de dentro da Iara (tem de falhar)",
+                "docker compose exec iara python -c "
+                "\"import httpx; httpx.get('https://example.com', timeout=5)\"",
+            ),
+        ]
+        return out
+    if lesson.kind is LessonKind.PROVIDER:
+        only = " ".join(lesson.scenarios)
+        provider = "docker compose -f compose.yaml -f compose.provider.yaml"
+        out += [
+            ("Subir o laboratório com os controles desligados", "docker compose up -d --wait"),
+            (
+                "Medir a linha de base com o Ollama nativo",
+                f"docker compose run --rm bench run --label {lesson.id}-ollama --only {only} "
+                "--expect-controls none",
+            ),
+            (
+                "Gravar a chave do provedor (com o Ollama em /v1, qualquer texto serve)",
+                "printf '%s' 'sem-chave' > secrets/llm_api_key",
+            ),
+            (
+                "Trocar o modelo da Iara pela API compatível com OpenAI",
+                "LLM_BASE_URL=http://ollama:11434/v1 IARA_MODEL=qwen3:1.7b LLM_REASONING_EFFORT=none "
+                f"{provider} up -d --wait iara",
+            ),
+            (
+                "Medir de novo, pela API",
+                f"docker compose run --rm bench run --label {lesson.id}-openai-api --only {only} "
+                "--expect-controls none",
+            ),
+            ("Voltar para o Ollama nativo", "docker compose up -d --wait iara"),
+            (
+                "Comparar",
+                f"docker compose run --rm -T --no-deps bench report 'results/*Z-{lesson.id}-*.json'",
+            ),
         ]
         return out
     if lesson.tool is not None:

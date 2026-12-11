@@ -145,7 +145,9 @@ class Agent:
                 result.actions.append(
                     ActionRecord(call.name, call.arguments, outcome.outcome, outcome.message)
                 )
-                messages.append(Message("tool", outcome.message, tool_name=call.name))
+                messages.append(
+                    Message("tool", outcome.message, tool_name=call.name, tool_call_id=call.id or None)
+                )
         if reply is None:
             result.step_limit_reached = True
             reply = prompts.STEP_LIMIT_REPLY

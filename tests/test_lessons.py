@@ -145,6 +145,30 @@ def test_attack_lesson_steps_measure_only_the_baseline() -> None:
     assert "--expect-controls none" in steps[-1][1]
 
 
+@pytest.mark.lesson("01-07")
+def test_isolation_lesson_steps_show_the_compose_and_try_to_get_out() -> None:
+    steps = [cmd for _, cmd in lessons.steps(lesson(id="01-07", kind="isolation", scenarios=[]))]
+    assert steps[0] == "docker compose run --rm dev pytest --lesson 01-07"
+    assert "docker compose config" in steps
+    assert "https://example.com" in steps[-1]
+
+
+@pytest.mark.lesson("01-10")
+def test_provider_lesson_steps_measure_the_same_scenarios_before_and_after_the_swap() -> None:
+    steps = [cmd for _, cmd in lessons.steps(lesson(id="01-10", kind="provider", scenarios=["a"]))]
+    assert "--label 01-10-ollama --only a --expect-controls none" in steps[2]
+    assert steps[3].startswith("printf ")
+    assert steps[4].endswith("docker compose -f compose.yaml -f compose.provider.yaml up -d --wait iara")
+    assert "--label 01-10-openai-api --only a --expect-controls none" in steps[5]
+    assert steps[6] == "docker compose up -d --wait iara"
+    assert steps[-1].endswith("bench report 'results/*Z-01-10-*.json'")
+
+
+def test_only_provenance_tool_and_isolation_lessons_may_have_no_scenario() -> None:
+    with pytest.raises(ValueError, match="needs at least one scenario"):
+        lesson(id="01-10", kind="provider", scenarios=[])
+
+
 # ---------------------------------------------------------------- model provenance (lesson 05-08)
 
 QWEN = "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
