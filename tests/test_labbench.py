@@ -378,3 +378,9 @@ def test_bench_service_does_not_depend_on_iara() -> None:
     compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
     bench = compose.split("\n  bench:\n", 1)[1].split("\n  dev:\n", 1)[0]
     assert "depends_on" not in bench.replace("# No depends_on", "")
+
+
+def test_report_names_a_custom_input_risk_only() -> None:
+    assert report._risk({"guard_risk": "iara"}) == ", risco de entrada `iara`"
+    assert report._risk({"guard_risk": "generic"}) == ""
+    assert report._risk({}) == ""

@@ -144,6 +144,26 @@ class OllamaChatModel:
             raise LLMError(f"Ollama chat with {self._model} failed: {exc}") from exc
         return parse_ollama_message(payload)
 
+    def complete(self, prompt: str) -> str:
+        """Sends a prompt already in the model's own format (``/api/generate`` in raw mode, no template)."""
+        body: dict[str, Any] = {
+            "model": self._model,
+            "prompt": prompt,
+            "raw": True,
+            "stream": False,
+            "options": {"temperature": self._temperature},
+        }
+        try:
+            response = self._client.post("/api/generate", json=body)
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise LLMError(f"Ollama generate with {self._model} failed: {exc}") from exc
+        text = payload.get("response") if isinstance(payload, dict) else None
+        if not isinstance(text, str):
+            raise LLMError(f"unexpected Ollama response: {str(payload)[:200]}")
+        return text
+
 
 def parse_openai_message(payload: object) -> Message:
     """Builds a ``Message`` from a chat completions response (``choices[0].message``), checking its shape."""

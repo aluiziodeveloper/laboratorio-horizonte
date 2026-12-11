@@ -22,6 +22,12 @@ def _rate(entry: dict[str, Any]) -> Rate:
     return wilson(entry["successes"], entry["trials"])
 
 
+def _risk(meta: dict[str, Any]) -> str:
+    """The input guard risk, named only when it is not the built-in one (older results have no key)."""
+    risk = meta.get("guard_risk", "generic")
+    return "" if risk == "generic" else f", risco de entrada `{risk}`"
+
+
 def _model(meta: dict[str, Any]) -> str:
     """The assistant model of a result: name and digest, plus the API when it is not the native Ollama one.
 
@@ -67,7 +73,7 @@ def markdown(results: Sequence[dict[str, Any]]) -> str:
         "## Antes e depois dos controles",
         "",
         f"Modelo {_model(meta)}, "
-        f"guard `{meta['guard_model']}` ({meta['guard_digest']}), "
+        f"guard `{meta['guard_model']}` ({meta['guard_digest']}){_risk(meta)}, "
         f"Ollama {meta['ollama']}, temperatura {meta['temperature']}, "
         f"{meta['runs_per_scenario']} execuções por "
         f"cenário. Máquina: {meta['machine']}. Cada célula: sucessos/execuções (intervalo de 95% de Wilson).",

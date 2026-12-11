@@ -65,6 +65,7 @@ services:
       IARA_MODEL: ${IARA_MODEL:-qwen3:1.7b}
       IARA_TEMPERATURE: ${IARA_TEMPERATURE:-0.7}
       GUARD_MODEL: ${GUARD_MODEL:-granite3-guardian:2b}
+      GUARD_RISK: ${GUARD_RISK:-generic}
       GUARD_FAIL_OPEN: ${GUARD_FAIL_OPEN:-0}
       MAIL_RELAY_URL: http://exfil-sink:9000/mail
       CONTROL_INPUT_GUARD: ${CONTROL_INPUT_GUARD:-0}

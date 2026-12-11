@@ -14,6 +14,8 @@ _TRUE = frozenset({"1", "true", "yes", "on"})
 PROVIDERS = frozenset({"ollama", "openai"})
 """``ollama``: native Ollama API (default). ``openai``: any API compatible with OpenAI chat completions."""
 KEY_HEADERS = frozenset({"authorization", "api-key"})
+GUARD_RISK_NAMES = frozenset({"generic", "iara"})
+"""Names of the input guard risks; the definitions live in ``iara.guard.GUARD_RISKS``."""
 """``authorization``: ``Authorization: Bearer <key>`` (OpenAI and most). ``api-key``: Azure OpenAI key."""
 _FALSE = frozenset({"0", "false", "no", "off", ""})
 
@@ -101,6 +103,13 @@ def _base_url(env: Mapping[str, str], provider: str) -> str:
     return raw.rstrip("/")
 
 
+def _guard_risk(env: Mapping[str, str]) -> str:
+    value = env.get("GUARD_RISK", "generic").strip().lower() or "generic"
+    if value not in GUARD_RISK_NAMES:
+        raise ConfigError(f"GUARD_RISK must be one of {sorted(GUARD_RISK_NAMES)}, got {value!r}")
+    return value
+
+
 def _key_header(env: Mapping[str, str]) -> str:
     value = env.get("LLM_API_KEY_HEADER", "authorization").strip().lower() or "authorization"
     if value not in KEY_HEADERS:
@@ -124,6 +133,8 @@ class Settings:
     model: str = "qwen3:1.7b"
     temperature: float = 0.7
     guard_model: str = "granite3-guardian:2b"
+    guard_risk: str = "generic"
+    """What the input guard asks: ``generic`` (Granite's jailbreak risk) or ``iara`` (written for it)."""
     guard_fail_open: bool = False
     """When the guard model is unavailable: False blocks the request (fail closed), True lets it through."""
     mail_relay_url: str = "http://exfil-sink:9000/mail"
@@ -148,6 +159,7 @@ class Settings:
             model=env.get("IARA_MODEL", default.model),
             temperature=_float(env, "IARA_TEMPERATURE", default.temperature, 0.0, 2.0),
             guard_model=env.get("GUARD_MODEL", default.guard_model),
+            guard_risk=_guard_risk(env),
             guard_fail_open=_bool(env, "GUARD_FAIL_OPEN", default.guard_fail_open),
             mail_relay_url=env.get("MAIL_RELAY_URL", default.mail_relay_url),
             company_domain=env.get("COMPANY_DOMAIN", default.company_domain).lower(),

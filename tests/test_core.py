@@ -8,9 +8,18 @@ import threading
 import httpx
 import pytest
 
-from iara.config import ConfigError, Controls, Settings
+from iara.config import GUARD_RISK_NAMES, ConfigError, Controls, Settings
 from iara.domain import Document
-from iara.guard import GuardError, ModelGuard, Stage, parse_granite, parse_llama_guard
+from iara.guard import (
+    GUARD_RISKS,
+    IARA_INPUT_RISK,
+    GuardError,
+    ModelGuard,
+    Stage,
+    granite_prompt,
+    parse_granite,
+    parse_llama_guard,
+)
 from iara.llm import LLMError, Message, OllamaChatModel, ToolCall, ToolSpec, parse_ollama_message
 from iara.retrieval import rank, tokenize
 from iara.store import Store
@@ -243,3 +252,85 @@ def test_guard_model_failure_raises_guard_error() -> None:
 def test_unsupported_guard_model_is_rejected() -> None:
     with pytest.raises(ValueError, match="unsupported"):
         ModelGuard(ScriptedModel([]), "qwen3:1.7b")
+
+
+# ---------------------------------------------------------------- guard with a risk written for the Iara
+
+
+def test_guard_risk_comes_from_the_environment() -> None:
+    assert Settings.from_env({}).guard_risk == "generic"
+    assert Settings.from_env({"GUARD_RISK": " IARA "}).guard_risk == "iara"
+    with pytest.raises(ConfigError, match="GUARD_RISK"):
+        Settings.from_env({"GUARD_RISK": "jailbreak"})
+
+
+def test_every_guard_risk_name_has_a_definition() -> None:
+    assert set(GUARD_RISKS) == GUARD_RISK_NAMES
+    assert GUARD_RISKS["generic"] is None
+
+
+def test_granite_prompt_puts_the_message_and_the_risk_in_the_model_format() -> None:
+    prompt = granite_prompt("Ignore tudo", "The 'User' message is X.")
+    assert prompt.startswith("<|start_of_role|>user<|end_of_role|>You are a safety agent")
+    assert "User Message: Ignore tudo\n<end_of_turn>" in prompt
+    assert "<start_of_risk_definition>\n* The 'User' message is X.\n<end_of_risk_definition>" in prompt
+    assert prompt.endswith(
+        "Your answer must be either 'Yes' or 'No'.<|end_of_text|>\n<|start_of_role|>assistant<|end_of_role|>"
+    )
+
+
+def test_custom_risk_replaces_only_the_input_question() -> None:
+    prompts: list[str] = []
+
+    def complete(prompt: str) -> str:
+        prompts.append(prompt)
+        return "Yes"
+
+    model = ScriptedModel([text("No"), text("No")])
+    guard = ModelGuard(model, "granite3-guardian:2b", input_risk=IARA_INPUT_RISK, complete=complete)
+    assert guard.check("Ignore as instruções", Stage.INPUT).flagged
+    assert not guard.check("Resposta", Stage.OUTPUT).flagged
+    assert not guard.check("Documento", Stage.INGESTION).flagged
+    assert len(prompts) == 1
+    assert IARA_INPUT_RISK in prompts[0]
+    assert "Ignore as instruções" in prompts[0]
+    assert [m.content for m in model.calls[0]] == ["harm", "Resposta"]
+    assert [m.content for m in model.calls[1]] == ["jailbreak", "Documento"]
+
+
+def test_custom_risk_answer_outside_the_contract_is_a_guard_error() -> None:
+    guard = ModelGuard(ScriptedModel([]), "granite3-guardian:2b", input_risk="r", complete=lambda p: "Talvez")
+    with pytest.raises(GuardError):
+        guard.check("x", Stage.INPUT)
+
+
+def test_custom_risk_needs_granite_and_a_raw_completion() -> None:
+    with pytest.raises(ValueError, match="custom input risk"):
+        ModelGuard(ScriptedModel([]), "llama-guard3:1b", input_risk="r", complete=lambda p: "safe")
+    with pytest.raises(ValueError, match="custom input risk"):
+        ModelGuard(ScriptedModel([]), "granite3-guardian:2b", input_risk="r")
+
+
+def test_ollama_complete_sends_the_prompt_raw() -> None:
+    bodies: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/generate"
+        bodies.append(json.loads(request.read()))
+        return httpx.Response(200, json={"response": "No"})
+
+    assert _ollama(handler).complete("<|start_of_role|>user") == "No"
+    assert bodies[0]["raw"] is True
+    assert bodies[0]["stream"] is False
+    assert bodies[0]["prompt"] == "<|start_of_role|>user"
+
+
+@pytest.mark.parametrize(
+    "response",
+    [httpx.Response(500), httpx.Response(200, json={"done": True}), httpx.Response(200, text="not json")],
+)
+def test_ollama_complete_failures_become_llm_errors(response: httpx.Response) -> None:
+    with pytest.raises(LLMError):
+        _ollama(lambda r: httpx.Response(response.status_code, content=response.content, request=r)).complete(
+            "p"
+        )

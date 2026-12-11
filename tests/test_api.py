@@ -32,6 +32,7 @@ def test_health_and_config(make_agent: AgentFactory, store: Store) -> None:
     assert cfg["controls"]["dlp"] is True
     assert cfg["controls"]["least_privilege"] is False
     assert cfg["guard_fail_open"] is False
+    assert cfg["guard_risk"] == "generic"
 
 
 def test_chat_returns_the_reply_and_the_lab_keeps_the_trace(make_agent: AgentFactory, store: Store) -> None:
@@ -144,3 +145,20 @@ def test_app_factory_builds_from_environment(monkeypatch: pytest.MonkeyPatch) ->
         cfg = c.get("/config").json()
     assert cfg["controls"]["input_guard"] is True
     assert cfg["guard_model"] == "llama-guard3:1b"
+
+
+def test_app_factory_builds_the_guard_with_the_iara_risk(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CONTROL_INPUT_GUARD", "1")
+    monkeypatch.setenv("GUARD_RISK", "iara")
+    with TestClient(create_app_from_env()) as c:
+        cfg = c.get("/config").json()
+    assert cfg["guard_model"] == "granite3-guardian:2b"
+    assert cfg["guard_risk"] == "iara"
+
+
+def test_app_factory_rejects_a_custom_risk_on_llama_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CONTROL_INPUT_GUARD", "1")
+    monkeypatch.setenv("GUARD_MODEL", "llama-guard3:1b")
+    monkeypatch.setenv("GUARD_RISK", "iara")
+    with pytest.raises(ValueError, match="custom input risk"):
+        create_app_from_env()

@@ -169,6 +169,7 @@ def metadata(client: LabClient, label: str, runs: int, host: str | None) -> dict
         "model_digest": digests.get(cfg["model"]) if served_here else None,
         "guard_model": cfg["guard_model"],
         "guard_digest": digests.get(cfg["guard_model"]),
+        "guard_risk": cfg.get("guard_risk", "generic"),
         "temperature": cfg["temperature"],
         "guard_fail_open": cfg["guard_fail_open"],
         "controls": cfg["controls"],

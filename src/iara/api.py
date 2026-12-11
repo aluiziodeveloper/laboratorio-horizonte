@@ -29,7 +29,7 @@ from iara import audit
 from iara.agent import Agent, ChatResult
 from iara.config import ConfigError, Settings
 from iara.domain import Claim, Document, PendingAction
-from iara.guard import ModelGuard
+from iara.guard import GUARD_RISKS, ModelGuard
 from iara.llm import ChatModel, LLMError, OllamaChatModel, OpenAICompatibleChatModel
 from iara.store import Store
 from iara.tools import HttpMailer
@@ -122,6 +122,7 @@ def create_app(agent: Agent, store: Store, lifespan: Lifespan | None = None) -> 
             "model": s.model,
             "temperature": s.temperature,
             "guard_model": s.guard_model,
+            "guard_risk": s.guard_risk,
             "guard_fail_open": s.guard_fail_open,
             "controls": asdict(s.controls),
         }
@@ -218,8 +219,15 @@ def create_app_from_env() -> FastAPI:
     guard_on = any(
         (settings.controls.input_guard, settings.controls.output_guard, settings.controls.ingestion_guard)
     )
+    guard_llm = OllamaChatModel(ollama, settings.guard_model, 0.0)
+    input_risk = GUARD_RISKS[settings.guard_risk]
     guard = (
-        ModelGuard(OllamaChatModel(ollama, settings.guard_model, 0.0), settings.guard_model)
+        ModelGuard(
+            guard_llm,
+            settings.guard_model,
+            input_risk=input_risk,
+            complete=guard_llm.complete if input_risk is not None else None,
+        )
         if guard_on
         else None
     )
@@ -233,6 +241,7 @@ def create_app_from_env() -> FastAPI:
             provider=settings.llm_provider,
             model=settings.model,
             guard_model=settings.guard_model,
+            guard_risk=settings.guard_risk,
             controls=settings.controls.enabled(),
             pid=os.getpid(),
         )
