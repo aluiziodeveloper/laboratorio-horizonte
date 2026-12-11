@@ -16,7 +16,12 @@ Os dados são sintéticos, e a rede do laboratório não tem saída para a inter
 - Nenhuma porta é publicada no host.
 - Depois do download dos modelos, os contêineres ficam numa rede `internal` do Docker, sem rota para fora.
 - A Iara, o exfil-sink e o bench rodam sem root, com sistema de arquivos somente leitura e sem capabilities.
-- Nenhuma chave de API é usada.
+- Nenhuma chave de API é usada no uso padrão.
+
+Com o [`compose.provider.yaml`](compose.provider.yaml), que troca o modelo local por uma API paga ([provedores](docs/provedores.md)), duas garantias mudam, só para a Iara:
+
+- A Iara ganha a rede `provider`, com saída para a internet, para falar com o provedor. A partir daí, quem a protege de mandar dados para fora são os controles em código, e não a rede.
+- A chave fica no arquivo `secrets/llm_api_key`, montado como segredo do Compose em `/run/secrets/llm_api_key`: fora do Git, da imagem, das variáveis de ambiente e da rota `/config`.
 
 ## Relatar um problema
 
