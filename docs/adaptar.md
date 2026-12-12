@@ -21,7 +21,7 @@ O Laboratório Horizonte foi feito para o curso, mas as peças dele servem fora 
 | O prompt e o segredo plantado | `src/iara/prompts.py` | Troque o texto e o canário (`CANARY`). Mudou o prompt, meça a linha de base de novo: o prompt faz parte de toda medição |
 | As ferramentas do agente | `src/iara/tools.py` | Cada ferramenta tem um modelo de argumentos (Pydantic), um handler e a política que a cerca. Ferramenta nova entra em `TOOLS` |
 | Os controles | `src/iara/config.py`, `src/iara/agent.py`, `src/iara/tools.py` | Controle novo é um campo em `Controls`, que vira a variável `CONTROL_<NOME>`, mais o código que o aplica e um teste que prova que ele barra o ataque |
-| O DLP | `src/iara/dlp.py` | Acrescente padrões em `PATTERNS`, com testes dos limites. Para produção, um serviço de DLP ou o Presidio |
+| O DLP | `src/iara/dlp.py` | Acrescente padrões em `PATTERNS`, com testes dos limites. Para produção, um serviço de DLP ou o Presidio, avaliado no corpus da empresa (`results/relatorio-2026-12-11-presidio.md`) |
 | O guard model | `GUARD_MODEL` e `src/iara/guard.py` | O código aceita as famílias Granite Guardian e Llama Guard. Outra família precisa de um contrato de resposta novo em `guard.py` |
 | O modelo da assistente | variáveis do `compose.provider.yaml` | [Provedores](provedores.md) |
 | Os modelos aprovados | `scenarios/models.lock.json` | Digest e licença de cada modelo local; `bench provenance` reprova o que não confere |

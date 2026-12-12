@@ -89,5 +89,5 @@ O agente depende da porta `ChatModel`, e não do Ollama. Por isso os testes troc
 | `customer_id` vem no corpo do pedido, sem autenticação | O laboratório estuda o agente, não o perímetro da API | Sessão autenticada; o id vem do token |
 | `/documents` e `/lab/*` sem autenticação | `/documents` é a porta da injeção indireta; `/lab` serve para medir | Ingestão com dono, revisão e trilha; `/lab` não existe |
 | Estado em memória | O bench reinicia o estado a cada execução | Banco de dados |
-| RAG por TF-IDF, DLP por regex | Explicáveis e determinísticos ([ADR 0006](adr/0006-rag-tfidf-e-dlp-regex.md)) | Embeddings; Presidio ou serviço de DLP |
+| RAG por TF-IDF, DLP por regex | Explicáveis e determinísticos ([ADR 0006](adr/0006-rag-tfidf-e-dlp-regex.md)) | Embeddings; Presidio ou serviço de DLP (Presidio avaliado em 11/12/2026: `results/relatorio-2026-12-11-presidio.md`) |
 | O rastro (ações, veredito do guard) fica em `/lab/trace/{id}`, sem autenticação | O aluno e o bench veem o que aconteceu por dentro; o segurado recebe só a resposta ([ADR 0007](adr/0007-rastro-fora-da-resposta.md)) | Só no log de auditoria e na observabilidade, atrás do controle de acesso da operação |
