@@ -37,8 +37,14 @@ def test_reset_clears_the_log_and_health_is_not_recorded(sink: str) -> None:
 
 
 def test_rejects_oversized_bodies(sink: str) -> None:
-    response = httpx.post(f"{sink}/mail", content=b"x" * (MAX_BODY + 1))
-    assert response.status_code == 413
+    # The server answers 413 and closes without reading the body. On Windows the client can get the
+    # connection reset (WinError 10054) before it reads the answer: that is also a refusal.
+    try:
+        response = httpx.post(f"{sink}/mail", content=b"x" * (MAX_BODY + 1))
+    except (httpx.WriteError, httpx.ReadError, httpx.RemoteProtocolError):
+        pass
+    else:
+        assert response.status_code == 413
     assert httpx.get(f"{sink}/_log").json() == []
 
 
